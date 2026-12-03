@@ -242,10 +242,10 @@ Once these three questions click, everything in the other chapters — grid-stri
     <li>How Threads "Talk" — The Whiteboard Mechanism</li>
     <li>Why Threads in Different Blocks Can't Talk</li>
     <li>Warps — How the GPU Really Runs 32 Threads at a Time</li>
-    <li>"Context Switching" — It's Not What You Think</li>
-    <li>A Tiny Cooperative Example You Can Trace in 30 Seconds</li>
+    <li>Context Switching</li>
+    <li>A Tiny Cooperative Example</li>
     <li>Common Misconceptions, Cleared Up</li>
-    <li>Now You're Ready</li>
+    <li>Summary</li>
   </ol>
 </div>
 
@@ -262,87 +262,6 @@ A CUDA kernel launch creates a huge collection of lightweight "workers." To keep
   <li><strong>Grid</strong> — the entire collection of blocks that one kernel launch creates. There can be millions of blocks in a grid. Blocks in the same grid cannot talk to each other during the kernel.</li>
 </ol>
 
-<div class="analogy">
-  <div class="analogy-title">Analogy: A Big Office Building</div>
-  Think of the whole kernel launch as an <strong>office building</strong> (grid). The building has many <strong>meeting rooms</strong> (blocks). Each meeting room contains a few <strong>employees</strong> (threads). Employees in the same room can talk to each other, write on the room's whiteboard, and agree to pause together. Employees in <em>different</em> rooms cannot hear each other, cannot see each other's whiteboards, and cannot coordinate in real time. The only way for one room to send a message to another room is to write it down on the shared company intranet — slow, visible to everyone, no privacy.
-</div>
-
-<div class="diagram">
-  <svg width="720" height="290" viewBox="0 0 720 290">
-    <text x="360" y="22" text-anchor="middle" font-size="15" font-weight="bold" fill="#333">The Three Scales</text>
-
-    <!-- Grid (outer box) -->
-    <rect x="30" y="40" width="660" height="230" rx="8" fill="#f0f7ff" stroke="#3366aa" stroke-width="2"/>
-    <text x="50" y="62" font-size="13" font-weight="bold" fill="#3366aa">Grid  —  one per kernel launch, millions of blocks possible</text>
-
-    <!-- Three blocks inside -->
-    <g>
-      <!-- Block 1 -->
-      <rect x="55" y="80" width="195" height="170" rx="6" fill="#fff3e0" stroke="#e67700" stroke-width="2"/>
-      <text x="152" y="102" text-anchor="middle" font-size="11" font-weight="bold" fill="#e67700">Block</text>
-
-      <!-- Threads -->
-      <g>
-        <circle cx="90" cy="130" r="14" fill="#a5d6a7" stroke="#2e7d32" stroke-width="1.5"/>
-        <text x="90" y="134" text-anchor="middle" font-size="8" fill="#1b5e20" font-weight="bold">T0</text>
-        <circle cx="130" cy="130" r="14" fill="#a5d6a7" stroke="#2e7d32" stroke-width="1.5"/>
-        <text x="130" y="134" text-anchor="middle" font-size="8" fill="#1b5e20" font-weight="bold">T1</text>
-        <circle cx="170" cy="130" r="14" fill="#a5d6a7" stroke="#2e7d32" stroke-width="1.5"/>
-        <text x="170" y="134" text-anchor="middle" font-size="8" fill="#1b5e20" font-weight="bold">T2</text>
-        <circle cx="210" cy="130" r="14" fill="#a5d6a7" stroke="#2e7d32" stroke-width="1.5"/>
-        <text x="210" y="134" text-anchor="middle" font-size="8" fill="#1b5e20" font-weight="bold">T3</text>
-      </g>
-
-      <!-- Whiteboard (shared memory) -->
-      <rect x="70" y="170" width="165" height="30" rx="3" fill="#e1f5fe" stroke="#0288d1" stroke-width="1.5" stroke-dasharray="4,2"/>
-      <text x="152" y="189" text-anchor="middle" font-size="9" fill="#01579b" font-weight="bold">shared whiteboard</text>
-
-      <!-- Barrier -->
-      <text x="152" y="220" text-anchor="middle" font-size="9" fill="#555" font-style="italic">can sync + share data</text>
-      <text x="152" y="235" text-anchor="middle" font-size="9" fill="#555" font-style="italic">with its 3 roommates</text>
-    </g>
-
-    <g transform="translate(205, 0)">
-      <rect x="55" y="80" width="195" height="170" rx="6" fill="#fff3e0" stroke="#e67700" stroke-width="2"/>
-      <text x="152" y="102" text-anchor="middle" font-size="11" font-weight="bold" fill="#e67700">Block</text>
-      <g>
-        <circle cx="90" cy="130" r="14" fill="#90caf9" stroke="#1565c0" stroke-width="1.5"/>
-        <text x="90" y="134" text-anchor="middle" font-size="8" fill="#0d47a1" font-weight="bold">T0</text>
-        <circle cx="130" cy="130" r="14" fill="#90caf9" stroke="#1565c0" stroke-width="1.5"/>
-        <text x="130" y="134" text-anchor="middle" font-size="8" fill="#0d47a1" font-weight="bold">T1</text>
-        <circle cx="170" cy="130" r="14" fill="#90caf9" stroke="#1565c0" stroke-width="1.5"/>
-        <text x="170" y="134" text-anchor="middle" font-size="8" fill="#0d47a1" font-weight="bold">T2</text>
-        <circle cx="210" cy="130" r="14" fill="#90caf9" stroke="#1565c0" stroke-width="1.5"/>
-        <text x="210" y="134" text-anchor="middle" font-size="8" fill="#0d47a1" font-weight="bold">T3</text>
-      </g>
-      <rect x="70" y="170" width="165" height="30" rx="3" fill="#e1f5fe" stroke="#0288d1" stroke-width="1.5" stroke-dasharray="4,2"/>
-      <text x="152" y="189" text-anchor="middle" font-size="9" fill="#01579b" font-weight="bold">shared whiteboard</text>
-      <text x="152" y="220" text-anchor="middle" font-size="9" fill="#555" font-style="italic">its OWN whiteboard</text>
-      <text x="152" y="235" text-anchor="middle" font-size="9" fill="#555" font-style="italic">(not the same one!)</text>
-    </g>
-
-    <g transform="translate(410, 0)">
-      <rect x="55" y="80" width="195" height="170" rx="6" fill="#fff3e0" stroke="#e67700" stroke-width="2"/>
-      <text x="152" y="102" text-anchor="middle" font-size="11" font-weight="bold" fill="#e67700">Block</text>
-      <g>
-        <circle cx="90" cy="130" r="14" fill="#ce93d8" stroke="#7b1fa2" stroke-width="1.5"/>
-        <text x="90" y="134" text-anchor="middle" font-size="8" fill="#4a148c" font-weight="bold">T0</text>
-        <circle cx="130" cy="130" r="14" fill="#ce93d8" stroke="#7b1fa2" stroke-width="1.5"/>
-        <text x="130" y="134" text-anchor="middle" font-size="8" fill="#4a148c" font-weight="bold">T1</text>
-        <circle cx="170" cy="130" r="14" fill="#ce93d8" stroke="#7b1fa2" stroke-width="1.5"/>
-        <text x="170" y="134" text-anchor="middle" font-size="8" fill="#4a148c" font-weight="bold">T2</text>
-        <circle cx="210" cy="130" r="14" fill="#ce93d8" stroke="#7b1fa2" stroke-width="1.5"/>
-        <text x="210" y="134" text-anchor="middle" font-size="8" fill="#4a148c" font-weight="bold">T3</text>
-      </g>
-      <rect x="70" y="170" width="165" height="30" rx="3" fill="#e1f5fe" stroke="#0288d1" stroke-width="1.5" stroke-dasharray="4,2"/>
-      <text x="152" y="189" text-anchor="middle" font-size="9" fill="#01579b" font-weight="bold">shared whiteboard</text>
-      <text x="152" y="220" text-anchor="middle" font-size="9" fill="#555" font-style="italic">this room can't hear</text>
-      <text x="152" y="235" text-anchor="middle" font-size="9" fill="#555" font-style="italic">the others either</text>
-    </g>
-  </svg>
-  <div class="diagram-caption">Figure 1.1 — Three meeting rooms (blocks) in the same office building (grid). Each room has four employees (threads) and its own private whiteboard. The three whiteboards are completely separate pieces of physical material.</div>
-</div>
-
 <!-- ================================================================== -->
 <h2>2. What Each Thread Owns For Itself</h2>
 
@@ -358,11 +277,6 @@ float sum = 0.0f;
 <p>
 …the variables <code>i</code> and <code>sum</code> live in registers. <strong>Every thread gets its own copy</strong>. If 1,024 threads run this code, there are 1,024 completely separate <code>sum</code> variables on the chip at the same time.
 </p>
-
-<div class="note-box">
-  <div class="note-box-title">Why This Matters</div>
-  Think about what this means for the tiled matmul kernel. Each thread had its own <code>float sum</code> accumulator. All four threads in the block were updating <em>their own</em> sum independently; none of them was writing to any other thread's sum. That's why no barriers or locks were needed for the accumulator.
-</div>
 
 <!-- ================================================================== -->
 <h2>3. What Threads in the Same Block Share</h2>
@@ -464,10 +378,6 @@ Here is the most important table in this primer. Memorize this and half of CUDA 
 
 <!-- ================================================================== -->
 <h2>6. How Threads "Talk" — The Whiteboard Mechanism</h2>
-
-<p>
-This is the question that probably confused you: <em>"How can thread A inside one block get data that thread B produced, while A is computing its dot product?"</em>
-</p>
 
 <p>
 The crucial thing to understand is that <strong>thread A never reaches into thread B</strong>. Threads do not have access to each other's registers. They do not call each other. They do not pass messages directly.
@@ -674,7 +584,7 @@ This has two consequences that bite beginners:
 </ol>
 
 <!-- ================================================================== -->
-<h2>9. "Context Switching" — It's Not What You Think</h2>
+<h2>9. Context Switching</h2>
 
 <p>
 Here's the question you asked: <em>"When one warp is waiting, does the GPU context switch to another warp like an OS?"</em>
@@ -779,7 +689,7 @@ In each cycle, the SM's hardware scheduler looks at all resident warps and asks:
 
 <!-- ================================================================== -->
 <div class="page-break"></div>
-<h2>10. A Tiny Cooperative Example You Can Trace in 30 Seconds</h2>
+<h2>10. A Tiny Cooperative Example</h2>
 
 <p>
 Let's put the whole mental model to work with the smallest possible cooperative kernel: a 4-thread block sums the array <code>[10, 20, 30, 40]</code> to produce 100. Each thread handles one element.
@@ -846,17 +756,6 @@ Now look carefully at the "After read" row. <strong>Thread 0 read the values 20,
 But notice: thread 0 did <em>not</em> contact thread 1. It did <em>not</em> peek at thread 1's registers. It did <em>not</em> send a message. All it did was read <code>s[1]</code> — a slot in the shared array that happened to have been written by thread 1 in the previous step. The shared array is the <em>only</em> medium. The barrier is the <em>only</em> synchronization.
 </p>
 
-<div class="key-concept">
-  <div class="key-concept-title">If You Understand This 4-Thread Example, You Understand Tiling</div>
-  <p>The tiled matmul kernel is exactly the same pattern, scaled up:</p>
-  <ul>
-    <li>In tiling, 4 threads cooperatively write 4 values into a shared tile (<code>As</code>). Each writes its own slot.</li>
-    <li><code>__syncthreads()</code>.</li>
-    <li>Then each thread reads multiple slots — including slots written by other threads — to compute its own dot product.</li>
-  </ul>
-  <p>The only new thing in tiling is that the "cooperation" happens in a loop over many phases. The fundamental mechanism — write own slot → barrier → read any slot — is identical.</p>
-</div>
-
 <!-- ================================================================== -->
 <h2>11. Common Misconceptions, Cleared Up</h2>
 
@@ -915,7 +814,7 @@ But notice: thread 0 did <em>not</em> contact thread 1. It did <em>not</em> peek
 </div>
 
 <!-- ================================================================== -->
-<h2>12. Now You're Ready</h2>
+<h2>12. Summary</h2>
 
 <p>
 Here is the mental model you now have:
@@ -931,27 +830,15 @@ Here is the mental model you now have:
   <li>Many warps are resident on the same SM at once, with their full register state intact. When one warp stalls, the scheduler picks another ready warp — this is <strong>zero-overhead warp scheduling</strong>, not an OS context switch.</li>
 </ol>
 
-<div class="key-concept">
-  <div class="key-concept-title">The Single Sentence to Remember</div>
-  <p style="font-size: 13pt; text-align: center; margin: 10px 0;">
-    <strong>Threads never touch each other. They touch the same memory.</strong>
-  </p>
-  <p>If you keep that one sentence in mind, almost every surprising behavior in CUDA becomes predictable.</p>
-</div>
-
 <p>
-Now go back and read the three main chapters:
+Now read the three main chapters:
 </p>
 
 <ol>
   <li><strong>Grid-Stride Loops</strong> — how a fixed number of threads can cover an arbitrarily large dataset, correctly.</li>
   <li><strong>Tiled Shared-Memory Kernels</strong> — how to make the same kernel <em>fast</em> by reusing data in shared memory.</li>
-  <li><strong>The Worked Example on GT200</strong> — how both patterns combine in one real kernel, hand-traced on paper.</li>
+  <li><strong>The Worked Example on GT200</strong> — how both patterns combine in one real kernel.</li>
 </ol>
-
-<p>
-You now have the vocabulary and the mental model. The cooperative loads, the barriers, the padding — none of it should feel mysterious anymore.
-</p>
 
 <hr style="margin-top: 50px; border: none; border-top: 2px solid #333;"/>
 <p style="text-align: center; font-style: italic; color: #666; margin-top: 20px;">
