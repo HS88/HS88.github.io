@@ -591,7 +591,7 @@ Let's walk through <strong>A100 with TILE=16, 256 threads/block</strong>:
 </table>
 
 <p>
-Occupancy = 8 &times; 256 / 2048 = <strong>100%</strong>. Beautiful.
+Occupancy = 8 &times; 256 / 2048 = <strong>100%</strong>.
 </p>
 
 <p>Now the same with <strong>TILE=32, 1024 threads/block</strong>:</p>
@@ -1052,7 +1052,7 @@ matMulTiledStrided&lt;&lt;&lt;grid, block&gt;&gt;&gt;(A, B, C, 4096, 4096, 4096)
 
 <div class="note-box">
   <div class="note-box-title">Same kernel, two GPUs, only the grid changes</div>
-  Notice: the kernel code is <em>identical</em>. The block shape is <em>identical</em>. The only thing that changes is the grid size, driven by hardware capacity. That's the whole point of the grid-stride pattern &mdash; you tune the grid to the chip, not to the data.
+  Notice: the kernel code is <em>identical</em>. The block shape is <em>identical</em>. The only thing that changes is the grid size, driven by hardware capacity. That's the idea behind the grid-stride pattern &mdash; you tune the grid to the chip, not to the data.
 </div>
 
 <!-- ================================================================== -->

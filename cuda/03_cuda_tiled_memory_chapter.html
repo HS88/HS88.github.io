@@ -343,11 +343,11 @@ In the previous chapter we solved the problem of <em>mapping threads to data</em
 </div>
 
 <p>
-This is the <strong>memory-bandwidth bottleneck</strong>, and it is the single most important performance issue in GPU programming. The answer, in a word, is <strong>tiling</strong>: we partition the data into small blocks that fit into a tiny but extremely fast on-chip memory, we load each block exactly once, and we let many threads reuse it before we move on.
+This is the <strong>memory-bandwidth bottleneck</strong>, and it is a central performance issue in GPU programming. The answer, in a word, is <strong>tiling</strong>: we partition the data into small blocks that fit into a tiny but extremely fast on-chip memory, we load each block exactly once, and we let many threads reuse it before we move on.
 </p>
 
 <p>
-By the end of this chapter, you will understand the tiling pattern well enough to apply it to matrix multiplication, convolutions, stencil computations, and any other kernel where the same data is touched more than once.
+This chapter walks through the tiling pattern. The same approach applies to matrix multiplication, convolutions, stencil computations, and other kernels where the same data is touched more than once.
 </p>
 
 <!-- ================================================================== -->
@@ -360,7 +360,7 @@ Before we can talk about tiling, we need to see the landscape of memories that l
 <h3>2.1 The Four Levels</h3>
 
 <p>
-A CUDA-capable GPU has essentially four layers of memory that a programmer should know about:
+A CUDA-capable GPU has four layers of memory that a programmer should know about:
 </p>
 
 <ol>
@@ -1126,7 +1126,7 @@ The first barrier — after the load — is obvious: we must not start reading s
 </p>
 
 <p>
-The second barrier — at the end of the compute step, before the next phase overwrites shared memory — is less obvious but equally crucial. Suppose we skip it. Thread (0,0) finishes its 2 multiply-adds quickly and jumps to the next iteration of the outer loop. It starts <em>overwriting</em> <code>As</code> and <code>Bs</code> with phase-1 data. Meanwhile, thread (1,1), which was a bit slower, is still reading <code>As[1,1]</code> from phase 0. The result: a race condition and silently wrong answers.
+The second barrier — at the end of the compute step, before the next phase overwrites shared memory — is less obvious but equally necessary. Suppose we skip it. Thread (0,0) finishes its 2 multiply-adds quickly and jumps to the next iteration of the outer loop. It starts <em>overwriting</em> <code>As</code> and <code>Bs</code> with phase-1 data. Meanwhile, thread (1,1), which was a bit slower, is still reading <code>As[1,1]</code> from phase 0. The result: a race condition and silently wrong answers.
 </p>
 
 <div class="note-box">

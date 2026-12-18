@@ -228,7 +228,7 @@ This primer answers three questions that trip up almost every CUDA beginner:
 </ol>
 
 <p>
-Once these three questions click, everything in the other chapters — grid-stride loops, shared-memory tiling, cooperative loads, boundary padding — becomes obvious. Read this primer first, then go back to the other chapters.
+Once these three questions click, the other chapters — grid-stride loops, shared-memory tiling, cooperative loads, boundary padding — should be easier to follow. Read this primer first, then go back to the other chapters.
 </p>
 
 <div class="toc">
@@ -318,7 +318,7 @@ The trade-off: global memory is <em>slow</em>. 20× to 40× slower than shared m
 <h2>5. The Visibility Table — Who Can See What</h2>
 
 <p>
-Here is the most important table in this primer. Memorize this and half of CUDA becomes obvious.
+Here is a reference table worth coming back to as you work through the other chapters.
 </p>
 
 <table>
@@ -380,7 +380,7 @@ Here is the most important table in this primer. Memorize this and half of CUDA 
 <h2>6. How Threads "Talk" — The Whiteboard Mechanism</h2>
 
 <p>
-The crucial thing to understand is that <strong>thread A never reaches into thread B</strong>. Threads do not have access to each other's registers. They do not call each other. They do not pass messages directly.
+The thing to note is that <strong>thread A never reaches into thread B</strong>. Threads do not have access to each other's registers. They do not call each other. They do not pass messages directly.
 </p>
 
 <p>

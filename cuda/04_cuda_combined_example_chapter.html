@@ -1020,7 +1020,7 @@ For this tile:
 </ul>
 
 <p>
-This is a crucial feature of the pattern: every thread still participates in the cooperative load and compute. They can't just early-exit, because the shared tile needs to be fully populated — every thread's slot in <code>As</code> and <code>Bs</code> contributes to the dot products of <em>other</em> valid threads. The elegant trick is to <strong>load zero</strong> for out-of-bounds elements. Zero kills the multiply, so the padding contributes nothing to the sums.
+This is a feature of the pattern: every thread still participates in the cooperative load and compute. They can't just early-exit, because the shared tile needs to be fully populated — every thread's slot in <code>As</code> and <code>Bs</code> contributes to the dot products of <em>other</em> valid threads. The trick is to <strong>load zero</strong> for out-of-bounds elements. Zero kills the multiply, so the padding contributes nothing to the sums.
 </p>
 
 <div class="key-concept">
@@ -1315,7 +1315,7 @@ For tile (2, 3): <code>M = 5</code>, <code>N = 7</code>. The four threads and th
 
 <div class="note-box">
   <div class="note-box-title">Why Three Threads Did "Useless" Work</div>
-  It may feel wasteful that threads (0,1), (1,0), and (1,1) carried zeros through the entire computation only to throw everything away. But those threads were essential: each of them loaded <em>one slot</em> of shared memory. Without them, thread (0, 0) would have been staring at uninitialized values at As[1][*] and Bs[*][1], which the inner <code>for k</code> loop reads unconditionally. The cost of the "wasted" threads is the price of keeping the cooperative load pattern simple and barrier-friendly.
+  It may feel wasteful that threads (0,1), (1,0), and (1,1) carried zeros through the entire computation only to throw everything away. But those threads were necessary: each of them loaded <em>one slot</em> of shared memory. Without them, thread (0, 0) would have been staring at uninitialized values at As[1][*] and Bs[*][1], which the inner <code>for k</code> loop reads unconditionally. The cost of the "wasted" threads is the price of keeping the cooperative load pattern simple and barrier-friendly.
 </div>
 
 <!-- ================================================================== -->
@@ -1521,7 +1521,7 @@ Interior tile: 4 valid writes, no padding needed. Corner tile: 1 valid write, 3 
 </div>
 
 <div class="key-concept">
-  <div class="key-concept-title">The One Thing to Walk Away With</div>
+  <div class="key-concept-title">Takeaway</div>
   <p>A production matmul kernel has <strong>three loops in the kernel body and three bounds guards</strong>:</p>
   <ul>
     <li><em>Outer two loops</em> = grid-stride at the block level → every output tile gets owned by exactly one block.</li>
