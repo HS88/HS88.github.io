@@ -275,9 +275,13 @@
 <h1>Tiled Shared-Memory Kernels in CUDA</h1>
 
 <div class="epigraph">
-  "Fast, cheap, reliable — pick two. On a GPU, if you pick fast and cheap, you must stop walking to the warehouse and bring the parts to your workbench."
-  <div class="epigraph-author">— GPU folklore</div>
+  attainable performance &nbsp;&le;&nbsp; min( peak compute, &nbsp; peak memory bandwidth &times; arithmetic intensity )
+  <div class="epigraph-author">— the Roofline model (Williams, Waterman, &amp; Patterson, <em>CACM</em>, 2009)</div>
 </div>
+
+<p>
+GPU memory is organized in a hierarchy: global memory is large (gigabytes) but slow (hundreds of cycles per access), while shared memory is small (tens of KB per SM) but fast (tens of cycles). Tiling stages reused data from global into shared memory &mdash; <strong>load once from the slow tier, reuse many times from the fast tier.</strong>
+</p>
 
 <div class="toc">
   <h3>Contents of This Chapter</h3>
@@ -320,7 +324,7 @@
     <li>The Math — Why Tiling Wins
       <ol>
         <li>Global Reads: Naïve vs Tiled</li>
-        <li>Arithmetic Intensity</li>
+        <li>Arithmetic Intensity and the Roofline Model</li>
       </ol>
     </li>
     <li>Handling Boundaries (When Dimensions Are Not Multiples of the Tile)</li>
@@ -445,16 +449,6 @@ Every <em>block</em> that is launched receives its own private copy of the share
 <p>
 Because threads inside a block run <em>semi-independently</em> (they are scheduled in groups of 32 called <em>warps</em>, but different warps make progress at different rates), we need a way to say: "Everybody wait here until all of us have arrived." That is the job of the barrier function <code>__syncthreads()</code>.
 </p>
-
-<div class="analogy">
-  <div class="analogy-title">Analogy: The Group Hike</div>
-  <p>
-  Imagine a team of hikers walking a trail together. Occasionally the trail reaches a river. Some hikers arrive first; some lag behind. Before anyone wades in, the group pauses at the bank until <em>every member</em> has arrived. Only then does the group cross as one.
-  </p>
-  <p>
-  In a CUDA block, <code>__syncthreads()</code> is that pause at the river. Every thread in the block must reach the barrier before <em>any</em> thread may continue.
-  </p>
-</div>
 
 <p>
 Tiling always uses this pattern:
@@ -740,62 +734,71 @@ To keep the drawings small, we will multiply two 4 × 4 matrices with a tile siz
 </ul>
 
 <div class="diagram">
-  <svg width="720" height="330" viewBox="0 0 720 330">
+  <svg width="720" height="364" viewBox="0 0 720 364">
     <text x="360" y="22" text-anchor="middle" font-size="14" font-weight="bold" fill="#333">Decomposition: One Block Computes One Output Tile</text>
 
-    <!-- A matrix with vertical tile strip highlighted -->
-    <text x="110" y="55" text-anchor="middle" font-size="11" font-weight="bold" fill="#1565c0">A (4×4)</text>
-    <g>
-      <!-- Phase 0 tile: cols 0-1, rows 0-1 (which is what block (0,0) needs) -->
-      <rect x="60" y="65" width="40" height="40" fill="#90caf9" stroke="#1565c0" stroke-width="2"/>
-      <text x="80" y="90" text-anchor="middle" font-size="9" font-weight="bold">A tile (phase 0)</text>
-      <rect x="100" y="65" width="40" height="40" fill="#bbdefb" stroke="#1565c0" stroke-width="2"/>
-      <text x="120" y="90" text-anchor="middle" font-size="9" font-weight="bold">A tile (phase 1)</text>
-      <!-- lower rows -->
-      <rect x="60" y="105" width="80" height="80" fill="#f5f5f5" stroke="#999" stroke-width="1"/>
-      <text x="100" y="150" text-anchor="middle" font-size="8" fill="#999">(other row-tiles,</text>
-      <text x="100" y="162" text-anchor="middle" font-size="8" fill="#999">processed by block (0,1))</text>
+    <!-- A matrix (2×2 tiles): block (0,0) walks the top row-strip -->
+    <text x="140" y="56" text-anchor="middle" font-size="11" font-weight="bold" fill="#1565c0">A (4×4)</text>
+    <rect x="60" y="146" width="160" height="80" fill="#f5f5f5" stroke="#999" stroke-width="1"/>
+    <rect x="60" y="66" width="80" height="80" fill="#90caf9" stroke="#1565c0" stroke-width="2"/>
+    <rect x="140" y="66" width="80" height="80" fill="#bbdefb" stroke="#1565c0" stroke-width="2"/>
+    <g text-anchor="middle" font-size="10" font-weight="bold">
+      <text x="100" y="102">A tile</text>
+      <text x="100" y="116">phase 0</text>
+      <text x="180" y="102">A tile</text>
+      <text x="180" y="116">phase 1</text>
     </g>
-    <!-- labels -->
-    <text x="100" y="210" text-anchor="middle" font-size="9" fill="#555">Block (0,0) walks these 2 tiles →</text>
-
-    <!-- B matrix with horizontal tile strip highlighted -->
-    <text x="310" y="55" text-anchor="middle" font-size="11" font-weight="bold" fill="#c62828">B (4×4)</text>
-    <g>
-      <!-- Phase 0 tile: rows 0-1, cols 0-1 -->
-      <rect x="260" y="65" width="40" height="40" fill="#ef9a9a" stroke="#c62828" stroke-width="2"/>
-      <text x="280" y="90" text-anchor="middle" font-size="9" font-weight="bold">B tile (phase 0)</text>
-      <!-- other cols -->
-      <rect x="300" y="65" width="80" height="40" fill="#f5f5f5" stroke="#999" stroke-width="1"/>
-      <text x="340" y="88" text-anchor="middle" font-size="8" fill="#999">(block (1,0))</text>
-      <!-- Phase 1 tile: rows 2-3, cols 0-1 -->
-      <rect x="260" y="105" width="40" height="40" fill="#ffcdd2" stroke="#c62828" stroke-width="2"/>
-      <text x="280" y="130" text-anchor="middle" font-size="9" font-weight="bold">B tile (phase 1)</text>
-      <rect x="300" y="105" width="80" height="40" fill="#f5f5f5" stroke="#999" stroke-width="1"/>
-
-      <rect x="260" y="145" width="120" height="40" fill="#f5f5f5" stroke="#999" stroke-width="1"/>
+    <g text-anchor="middle" font-size="9" fill="#999">
+      <text x="140" y="183">(other row-tiles,</text>
+      <text x="140" y="196">processed by block (0,1))</text>
     </g>
-    <text x="320" y="210" text-anchor="middle" font-size="9" fill="#555">Block (0,0) walks these 2 tiles ↓</text>
+    <text x="140" y="248" text-anchor="middle" font-size="10" fill="#555">Block (0,0) walks these 2 tiles →</text>
 
-    <!-- C matrix with output tile -->
-    <text x="510" y="55" text-anchor="middle" font-size="11" font-weight="bold" fill="#2e7d32">C (4×4)</text>
-    <g>
-      <rect x="460" y="65" width="40" height="40" fill="#a5d6a7" stroke="#2e7d32" stroke-width="2"/>
-      <text x="480" y="82" text-anchor="middle" font-size="9" font-weight="bold">C00 C01</text>
-      <text x="480" y="98" text-anchor="middle" font-size="9" font-weight="bold">C10 C11</text>
-      <rect x="500" y="65" width="40" height="40" fill="#f5f5f5" stroke="#999" stroke-width="1"/>
-      <text x="520" y="88" text-anchor="middle" font-size="8" fill="#999">block (1,0)</text>
-      <rect x="460" y="105" width="40" height="40" fill="#f5f5f5" stroke="#999" stroke-width="1"/>
-      <rect x="500" y="105" width="40" height="40" fill="#f5f5f5" stroke="#999" stroke-width="1"/>
+    <text x="250" y="153" text-anchor="middle" font-size="22" fill="#555">×</text>
+
+    <!-- B matrix (2×2 tiles): block (0,0) walks the left col-strip -->
+    <text x="360" y="56" text-anchor="middle" font-size="11" font-weight="bold" fill="#c62828">B (4×4)</text>
+    <rect x="360" y="66" width="80" height="160" fill="#f5f5f5" stroke="#999" stroke-width="1"/>
+    <rect x="280" y="66" width="80" height="80" fill="#ef9a9a" stroke="#c62828" stroke-width="2"/>
+    <rect x="280" y="146" width="80" height="80" fill="#ffcdd2" stroke="#c62828" stroke-width="2"/>
+    <g text-anchor="middle" font-size="10" font-weight="bold">
+      <text x="320" y="102">B tile</text>
+      <text x="320" y="116">phase 0</text>
+      <text x="320" y="182">B tile</text>
+      <text x="320" y="196">phase 1</text>
     </g>
-    <text x="500" y="210" text-anchor="middle" font-size="9" fill="#555">computed by Block (0,0)</text>
+    <g text-anchor="middle" font-size="9" fill="#999">
+      <text x="400" y="136">(other col-tiles,</text>
+      <text x="400" y="149">processed by</text>
+      <text x="400" y="162">block (1,0))</text>
+    </g>
+    <text x="360" y="248" text-anchor="middle" font-size="10" fill="#555">Block (0,0) walks these 2 tiles ↓</text>
+
+    <text x="470" y="153" text-anchor="middle" font-size="22" fill="#555">=</text>
+
+    <!-- C matrix (2×2 tiles): block (0,0) computes the top-left output tile -->
+    <text x="580" y="56" text-anchor="middle" font-size="11" font-weight="bold" fill="#2e7d32">C (4×4)</text>
+    <rect x="580" y="66" width="80" height="80" fill="#f5f5f5" stroke="#999" stroke-width="1"/>
+    <rect x="500" y="146" width="80" height="80" fill="#f5f5f5" stroke="#999" stroke-width="1"/>
+    <rect x="580" y="146" width="80" height="80" fill="#f5f5f5" stroke="#999" stroke-width="1"/>
+    <rect x="500" y="66" width="80" height="80" fill="#a5d6a7" stroke="#2e7d32" stroke-width="2"/>
+    <g text-anchor="middle" font-size="10" font-weight="bold">
+      <text x="540" y="102">C00 C01</text>
+      <text x="540" y="116">C10 C11</text>
+    </g>
+    <g text-anchor="middle" font-size="9" fill="#999">
+      <text x="620" y="109">block (1,0)</text>
+      <text x="540" y="189">block (0,1)</text>
+      <text x="620" y="189">block (1,1)</text>
+    </g>
+    <text x="580" y="248" text-anchor="middle" font-size="10" fill="#555">computed by Block (0,0)</text>
 
     <!-- Legend / explanation box -->
-    <rect x="30" y="235" width="660" height="80" fill="#f8f8f0" stroke="#999" stroke-width="1" rx="4"/>
-    <text x="360" y="255" text-anchor="middle" font-size="11" font-weight="bold" fill="#333">How One Block Produces One Output Tile</text>
-    <text x="45" y="275" font-size="10" fill="#333">Block (0,0) owns output tile C[0..1, 0..1]. To fill it, it must sweep all of A's row-strip and all of B's col-strip.</text>
-    <text x="45" y="291" font-size="10" fill="#333">It does this in <strong>N/T = 2 phases</strong>: in each phase it loads one A-tile <em>and</em> one B-tile into shared memory, multiplies them,</text>
-    <text x="45" y="307" font-size="10" fill="#333">and accumulates the partial result into its own output tile. After 2 phases the dot products are complete.</text>
+    <rect x="30" y="270" width="660" height="80" fill="#f8f8f0" stroke="#999" stroke-width="1" rx="4"/>
+    <text x="360" y="290" text-anchor="middle" font-size="11" font-weight="bold" fill="#333">How One Block Produces One Output Tile</text>
+    <text x="45" y="310" font-size="10" fill="#333">Block (0,0) owns output tile C[0..1, 0..1]. To fill it, it must sweep all of A's row-strip and all of B's col-strip.</text>
+    <text x="45" y="326" font-size="10" fill="#333">It does this in <tspan font-weight="bold">N/T = 2 phases</tspan>: in each phase it loads one A-tile <tspan font-style="italic">and</tspan> one B-tile into shared memory, multiplies them,</text>
+    <text x="45" y="342" font-size="10" fill="#333">and accumulates the partial result into its own output tile. After 2 phases the dot products are complete.</text>
   </svg>
   <div class="diagram-caption">Figure 5.1 — Each block owns one output tile. To compute it, the block iterates over a <em>strip</em> of A and a <em>strip</em> of B, one tile at a time.</div>
 </div>
@@ -1267,24 +1270,53 @@ In other words, tiling divides global memory traffic by exactly the tile size <e
   <tr><td>4096</td><td>32</td><td>1.4 × 10<sup>11</sup></td><td>4.3 × 10<sup>9</sup></td><td>32×</td></tr>
 </table>
 
-<h3>7.2 Arithmetic Intensity</h3>
+<h3>7.2 Arithmetic Intensity and the Roofline Model</h3>
 
 <div class="key-concept">
   <div class="key-concept-title">Arithmetic Intensity</div>
-  <p><strong>Arithmetic intensity</strong> = (useful arithmetic operations) ÷ (bytes transferred from global memory). Higher is better: a kernel with low intensity will be <em>memory-bound</em>, meaning the compute units sit idle waiting for data. A kernel with high intensity is <em>compute-bound</em>, meaning the GPU's FLOPs are the bottleneck — which is almost always what you want.</p>
+  <p><strong>Arithmetic intensity</strong> (also called <em>operational intensity</em> in the original Roofline paper) is the ratio</p>
+  <p style="text-align:center;font-size:12pt;margin:8px 0"><strong>AI = useful arithmetic operations &divide; bytes transferred from global memory</strong> &nbsp;&nbsp;[units: FLOP/byte]</p>
+  <p>It is the single number that decides whether a kernel is <em>memory-bound</em> (ALUs sit idle waiting for data) or <em>compute-bound</em> (the ALUs are the ceiling).</p>
 </div>
 
 <p>
-Matrix multiplication does <em>2 N³</em> floating-point operations (one multiply and one add per <em>k</em>). Each float is 4 bytes.
+The epigraph at the top of the chapter is the Roofline model's central inequality. Rearranged, it tells you where the crossover happens. The arithmetic intensity at which the two ceilings meet is called the GPU's <strong>ridge point</strong>:
+</p>
+
+<pre>ridge point = peak compute (FLOP/s) &divide; peak bandwidth (bytes/s)</pre>
+
+<p>
+Below the ridge, your kernel is memory-bound; above it, compute-bound. Four reference GPUs, for FP32 on CUDA cores:
+</p>
+
+<table>
+  <thead>
+    <tr><th>GPU</th><th>Peak FP32</th><th>Peak bandwidth</th><th>Ridge point (FLOP/byte)</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>GT200 (Tesla, 2008)</td><td>~ 0.9 TFLOP/s</td><td>~ 142 GB/s</td><td class="num">~ 6.5</td></tr>
+    <tr><td>GTX 1080 (Pascal, 2016)</td><td>~ 8.9 TFLOP/s</td><td>~ 320 GB/s</td><td class="num">~ 28</td></tr>
+    <tr><td>A100 (Ampere, 2020)</td><td>~ 19.5 TFLOP/s</td><td>~ 1.55 TB/s</td><td class="num">~ 13</td></tr>
+    <tr><td>H100 (Hopper, 2022)</td><td>~ 60 TFLOP/s</td><td>~ 3.35 TB/s</td><td class="num">~ 18</td></tr>
+  </tbody>
+</table>
+
+<p>
+Notice the ridge has drifted <em>upward</em> over time: newer GPUs add compute faster than they add bandwidth, so the AI a kernel needs to stay out of the memory-bound regime has roughly tripled in a decade. Tiling has become more important, not less.
+</p>
+
+<p>
+Matrix multiplication does <em>2 N³</em> floating-point operations (one multiply and one add per <em>k</em>). Each float is 4 bytes. Combining with the global-read counts from §7.1:
 </p>
 <ul>
-  <li><strong>Naïve:</strong> 2 N³ FLOPs ÷ (2 N³ × 4 bytes) = <strong>0.25 FLOP/byte</strong> — deeply memory-bound.</li>
-  <li><strong>Tiled with T = 16:</strong> 2 N³ FLOPs ÷ (2 N³ / 16 × 4 bytes) = <strong>4 FLOP/byte</strong> — approaching the sweet spot of modern GPUs.</li>
-  <li><strong>Tiled with T = 32:</strong> <strong>8 FLOP/byte</strong> — comfortably compute-bound on many devices.</li>
+  <li><strong>Naïve:</strong> 2N³ FLOPs ÷ (2N³ &times; 4 bytes) = <strong>0.25 FLOP/byte</strong> — far below every ridge in the table. Deeply memory-bound on every GPU ever made.</li>
+  <li><strong>Tiled with T = 16:</strong> <strong>4 FLOP/byte</strong> — below GT200's ridge of 6.5 as well, so still memory-bound; improved by 16&times; but not yet across the line.</li>
+  <li><strong>Tiled with T = 32:</strong> <strong>8 FLOP/byte</strong> — crosses GT200's ridge (compute-bound on 2008 hardware!), approaches A100's.</li>
+  <li><strong>Tiled with T = 64:</strong> <strong>16 FLOP/byte</strong> — crosses the A100 ridge; nearly at H100's. Compute-bound on everything in the table.</li>
 </ul>
 
 <p>
-In other words, tiling is not just a 10× or 20× optimization. It changes what the bottleneck <em>is</em>, moving the kernel from the slow memory lane into the fast compute lane.
+Tiling's job in this picture is simple: it slides your kernel <em>rightward</em> on the arithmetic-intensity axis without changing the hardware ceilings. At some tile size you cross the ridge of your target GPU, and the memory bus stops being the bottleneck. That transition — from the sloped memory roof to the flat compute roof — is the whole reason tiling is worth the code complexity.
 </p>
 
 <!-- ================================================================== -->
@@ -1442,19 +1474,13 @@ If any thread in the block skips the barrier, <code>__syncthreads()</code> hangs
 A tile of 32 × 32 floats is 4 KB — fine. Two such tiles are 8 KB — also fine. But 64 × 64 would be 16 KB per tile, 32 KB for both, and you may begin to hit per-SM limits that shrink <em>occupancy</em> (the number of blocks that can be resident per SM). A good rule: keep total shared memory per block at or below 8 KB unless you are willing to measure the trade-off.
 </p>
 
-<h3>9.4 Pitfall: Bank Conflicts</h3>
-
-<p>
-Shared memory is organized into 32 <em>banks</em>, each 4 bytes wide. If two threads of the same warp access different addresses in the same bank, the accesses are <em>serialized</em>, costing you performance. For a <code>float As[TILE][TILE]</code>, accessing <code>As[k][tx]</code> for <code>tx = 0…31</code> is conflict-free when <code>TILE</code> is 32 (one access per bank), but accessing <code>As[ty][k]</code> for <code>ty = 0…31</code> when <code>TILE = 32</code> maps all 32 threads to the <em>same</em> bank — a 32-way conflict. A classic cure is to pad: declare <code>__shared__ float As[TILE][TILE + 1]</code>. The extra column shifts the row stride and restores conflict-free access.
-</p>
-
-<h3>9.5 Pitfall: Writing to the Wrong Index of the Shared Array</h3>
+<h3>9.4 Pitfall: Writing to the Wrong Index of the Shared Array</h3>
 
 <p>
 It is tempting to write <code>As[row][col]</code> instead of <code>As[threadIdx.y][threadIdx.x]</code>. The shared array is indexed by the thread's position <em>within the block</em>, not by the global row/column. Each block has its own private shared memory that starts over at <code>[0][0]</code>.
 </p>
 
-<h3>9.6 Debugging Technique: Serial Launch</h3>
+<h3>9.5 Debugging Technique: Serial Launch</h3>
 
 <p>
 Just like with grid-stride loops, you can launch the tiled kernel with a single block of a single thread for debugging:
@@ -1590,7 +1616,7 @@ With grid-stride loops you learned how to make a kernel <em>correct</em> for any
 End of Chapter — Tiled Shared-Memory Kernels in CUDA
 </p>
 
-<dev>
+<div>
  <a href="index.html" style="color:#0066cc">&larr; CUDA chapter index</a>
 </div>
 <div id="ai-disclaimer-banner" style="margin:60px auto 40px;padding-top:20px;border-top:1px solid #ddd;max-width:880px;font-family:'Helvetica Neue',Arial,sans-serif;font-size:10.5pt;color:#555;line-height:1.6">
