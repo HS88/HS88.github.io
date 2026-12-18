@@ -275,9 +275,13 @@
 <h1>Tiled Shared-Memory Kernels in CUDA</h1>
 
 <div class="epigraph">
-  "Fast, cheap, reliable — pick two. On a GPU, if you pick fast and cheap, you must stop walking to the warehouse and bring the parts to your workbench."
-  <div class="epigraph-author">— GPU folklore</div>
+  attainable performance &nbsp;&le;&nbsp; min( peak compute, &nbsp; peak memory bandwidth &times; arithmetic intensity )
+  <div class="epigraph-author">— the Roofline model (Williams, Waterman, &amp; Patterson, <em>CACM</em>, 2009)</div>
 </div>
+
+<p>
+GPU memory is organized in a hierarchy: global memory is large (gigabytes) but slow (hundreds of cycles per access), while shared memory is small (tens of KB per SM) but fast (tens of cycles). Tiling stages reused data from global into shared memory &mdash; <strong>load once from the slow tier, reuse many times from the fast tier.</strong>
+</p>
 
 <div class="toc">
   <h3>Contents of This Chapter</h3>
@@ -320,7 +324,7 @@
     <li>The Math — Why Tiling Wins
       <ol>
         <li>Global Reads: Naïve vs Tiled</li>
-        <li>Arithmetic Intensity</li>
+        <li>Arithmetic Intensity and the Roofline Model</li>
       </ol>
     </li>
     <li>Handling Boundaries (When Dimensions Are Not Multiples of the Tile)</li>
@@ -343,11 +347,11 @@ In the previous chapter we solved the problem of <em>mapping threads to data</em
 </div>
 
 <p>
-This is the <strong>memory-bandwidth bottleneck</strong>, and it is the single most important performance issue in GPU programming. The answer, in a word, is <strong>tiling</strong>: we partition the data into small blocks that fit into a tiny but extremely fast on-chip memory, we load each block exactly once, and we let many threads reuse it before we move on.
+This is the <strong>memory-bandwidth bottleneck</strong>, and it is a central performance issue in GPU programming. The answer, in a word, is <strong>tiling</strong>: we partition the data into small blocks that fit into a tiny but extremely fast on-chip memory, we load each block exactly once, and we let many threads reuse it before we move on.
 </p>
 
 <p>
-By the end of this chapter, you will understand the tiling pattern well enough to apply it to matrix multiplication, convolutions, stencil computations, and any other kernel where the same data is touched more than once.
+This chapter walks through the tiling pattern. The same approach applies to matrix multiplication, convolutions, stencil computations, and other kernels where the same data is touched more than once.
 </p>
 
 <!-- ================================================================== -->
@@ -360,7 +364,7 @@ Before we can talk about tiling, we need to see the landscape of memories that l
 <h3>2.1 The Four Levels</h3>
 
 <p>
-A CUDA-capable GPU has essentially four layers of memory that a programmer should know about:
+A CUDA-capable GPU has four layers of memory that a programmer should know about:
 </p>
 
 <ol>
@@ -1126,7 +1130,7 @@ The first barrier — after the load — is obvious: we must not start reading s
 </p>
 
 <p>
-The second barrier — at the end of the compute step, before the next phase overwrites shared memory — is less obvious but equally crucial. Suppose we skip it. Thread (0,0) finishes its 2 multiply-adds quickly and jumps to the next iteration of the outer loop. It starts <em>overwriting</em> <code>As</code> and <code>Bs</code> with phase-1 data. Meanwhile, thread (1,1), which was a bit slower, is still reading <code>As[1,1]</code> from phase 0. The result: a race condition and silently wrong answers.
+The second barrier — at the end of the compute step, before the next phase overwrites shared memory — is less obvious but equally necessary. Suppose we skip it. Thread (0,0) finishes its 2 multiply-adds quickly and jumps to the next iteration of the outer loop. It starts <em>overwriting</em> <code>As</code> and <code>Bs</code> with phase-1 data. Meanwhile, thread (1,1), which was a bit slower, is still reading <code>As[1,1]</code> from phase 0. The result: a race condition and silently wrong answers.
 </p>
 
 <div class="note-box">
@@ -1267,24 +1271,53 @@ In other words, tiling divides global memory traffic by exactly the tile size <e
   <tr><td>4096</td><td>32</td><td>1.4 × 10<sup>11</sup></td><td>4.3 × 10<sup>9</sup></td><td>32×</td></tr>
 </table>
 
-<h3>7.2 Arithmetic Intensity</h3>
+<h3>7.2 Arithmetic Intensity and the Roofline Model</h3>
 
 <div class="key-concept">
   <div class="key-concept-title">Arithmetic Intensity</div>
-  <p><strong>Arithmetic intensity</strong> = (useful arithmetic operations) ÷ (bytes transferred from global memory). Higher is better: a kernel with low intensity will be <em>memory-bound</em>, meaning the compute units sit idle waiting for data. A kernel with high intensity is <em>compute-bound</em>, meaning the GPU's FLOPs are the bottleneck — which is almost always what you want.</p>
+  <p><strong>Arithmetic intensity</strong> (also called <em>operational intensity</em> in the original Roofline paper) is the ratio</p>
+  <p style="text-align:center;font-size:12pt;margin:8px 0"><strong>AI = useful arithmetic operations &divide; bytes transferred from global memory</strong> &nbsp;&nbsp;[units: FLOP/byte]</p>
+  <p>It is the single number that decides whether a kernel is <em>memory-bound</em> (ALUs sit idle waiting for data) or <em>compute-bound</em> (the ALUs are the ceiling).</p>
 </div>
 
 <p>
-Matrix multiplication does <em>2 N³</em> floating-point operations (one multiply and one add per <em>k</em>). Each float is 4 bytes.
+The epigraph at the top of the chapter is the Roofline model's central inequality. Rearranged, it tells you where the crossover happens. The arithmetic intensity at which the two ceilings meet is called the GPU's <strong>ridge point</strong>:
+</p>
+
+<pre>ridge point = peak compute (FLOP/s) &divide; peak bandwidth (bytes/s)</pre>
+
+<p>
+Below the ridge, your kernel is memory-bound; above it, compute-bound. Four reference GPUs, for FP32 on CUDA cores:
+</p>
+
+<table>
+  <thead>
+    <tr><th>GPU</th><th>Peak FP32</th><th>Peak bandwidth</th><th>Ridge point (FLOP/byte)</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>GT200 (Tesla, 2008)</td><td>~ 0.9 TFLOP/s</td><td>~ 142 GB/s</td><td class="num">~ 6.5</td></tr>
+    <tr><td>GTX 1080 (Pascal, 2016)</td><td>~ 8.9 TFLOP/s</td><td>~ 320 GB/s</td><td class="num">~ 28</td></tr>
+    <tr><td>A100 (Ampere, 2020)</td><td>~ 19.5 TFLOP/s</td><td>~ 1.55 TB/s</td><td class="num">~ 13</td></tr>
+    <tr><td>H100 (Hopper, 2022)</td><td>~ 60 TFLOP/s</td><td>~ 3.35 TB/s</td><td class="num">~ 18</td></tr>
+  </tbody>
+</table>
+
+<p>
+Notice the ridge has drifted <em>upward</em> over time: newer GPUs add compute faster than they add bandwidth, so the AI a kernel needs to stay out of the memory-bound regime has roughly tripled in a decade. Tiling has become more important, not less.
+</p>
+
+<p>
+Matrix multiplication does <em>2 N³</em> floating-point operations (one multiply and one add per <em>k</em>). Each float is 4 bytes. Combining with the global-read counts from §7.1:
 </p>
 <ul>
-  <li><strong>Naïve:</strong> 2 N³ FLOPs ÷ (2 N³ × 4 bytes) = <strong>0.25 FLOP/byte</strong> — deeply memory-bound.</li>
-  <li><strong>Tiled with T = 16:</strong> 2 N³ FLOPs ÷ (2 N³ / 16 × 4 bytes) = <strong>4 FLOP/byte</strong> — approaching the sweet spot of modern GPUs.</li>
-  <li><strong>Tiled with T = 32:</strong> <strong>8 FLOP/byte</strong> — comfortably compute-bound on many devices.</li>
+  <li><strong>Naïve:</strong> 2N³ FLOPs ÷ (2N³ &times; 4 bytes) = <strong>0.25 FLOP/byte</strong> — far below every ridge in the table. Deeply memory-bound on every GPU ever made.</li>
+  <li><strong>Tiled with T = 16:</strong> <strong>4 FLOP/byte</strong> — below GT200's ridge of 6.5 as well, so still memory-bound; improved by 16&times; but not yet across the line.</li>
+  <li><strong>Tiled with T = 32:</strong> <strong>8 FLOP/byte</strong> — crosses GT200's ridge (compute-bound on 2008 hardware!), approaches A100's.</li>
+  <li><strong>Tiled with T = 64:</strong> <strong>16 FLOP/byte</strong> — crosses the A100 ridge; nearly at H100's. Compute-bound on everything in the table.</li>
 </ul>
 
 <p>
-In other words, tiling is not just a 10× or 20× optimization. It changes what the bottleneck <em>is</em>, moving the kernel from the slow memory lane into the fast compute lane.
+Tiling's job in this picture is simple: it slides your kernel <em>rightward</em> on the arithmetic-intensity axis without changing the hardware ceilings. At some tile size you cross the ridge of your target GPU, and the memory bus stops being the bottleneck. That transition — from the sloped memory roof to the flat compute roof — is the whole reason tiling is worth the code complexity.
 </p>
 
 <!-- ================================================================== -->
@@ -1590,12 +1623,12 @@ With grid-stride loops you learned how to make a kernel <em>correct</em> for any
 End of Chapter — Tiled Shared-Memory Kernels in CUDA
 </p>
 
-<dev>
+<div>
  <a href="index.html" style="color:#0066cc">&larr; CUDA chapter index</a>
 </div>
 <div id="ai-disclaimer-banner" style="margin:60px auto 40px;padding-top:20px;border-top:1px solid #ddd;max-width:880px;font-family:'Helvetica Neue',Arial,sans-serif;font-size:10.5pt;color:#555;line-height:1.6">
   <strong style="color:#333">About this page.</strong>
-  The prose here was <em>written by AI</em> (Claude). The questions, the learning path, and the decisions about what to include are mine &mdash; I wanted to learn CUDA properly and used AI to help me turn my scratch notes into readable chapters. Please cross-reference with authoritative sources (<a href="https://docs.nvidia.com/cuda/" style="color:#0066cc">NVIDIA CUDA Programming Guide</a>, the <em>Programming Massively Parallel Processors</em> textbook, etc.) before relying on anything here for production work.
+  The prose here was <em>written by AI</em>. The questions, the learning path, and the decisions about what to include are mine &mdash; I wanted to learn CUDA properly and used AI to help me turn my scratch notes into readable chapters. Please cross-reference with authoritative sources (<a href="https://docs.nvidia.com/cuda/" style="color:#0066cc">NVIDIA CUDA Programming Guide</a>, the <em>Programming Massively Parallel Processors</em> textbook, etc.) before relying on anything here for production work.
   &nbsp;&middot;&nbsp;
 </div>
 </body>

@@ -340,7 +340,7 @@ A GPU, on the other hand, can launch thousands of threads simultaneously. A mode
 </div>
 
 <p>
-The answer is the <strong>grid-stride loop</strong> — one of the most important patterns in CUDA programming. By the end of this chapter, you will understand it so thoroughly that it becomes second nature.
+The answer is the <strong>grid-stride loop</strong> — a widely-used pattern in CUDA programming. The rest of this chapter walks through how it works and why.
 </p>
 
 <!-- ================================================================== -->
@@ -839,7 +839,7 @@ This works perfectly for small to moderate values of <em>N</em>. But it has seve
 <h2>4. The Grid-Stride Loop — Core Idea</h2>
 
 <p>
-The grid-stride loop solves all of the above problems with an elegantly simple idea:
+The grid-stride loop solves the above problems with a straightforward idea:
 </p>
 
 <div class="key-concept">
@@ -1144,7 +1144,7 @@ processArray<<<numBlocks, threadsPerBlock>>>(d_A, N);
 <h3>5.3 Traced Execution Example</h3>
 
 <p>
-Let us trace through the execution for a small example to make this absolutely concrete. We will use <code>N = 10</code>, <code>gridDim.x = 2</code>, <code>blockDim.x = 3</code>, so total threads = 6 and stride = 6.
+Let us trace through the execution for a small example to make this concrete. We will use <code>N = 10</code>, <code>gridDim.x = 2</code>, <code>blockDim.x = 3</code>, so total threads = 6 and stride = 6.
 </p>
 
 <table class="trace-table">
@@ -1800,7 +1800,7 @@ Because the stride is 1×1 = 1, this single thread iterates through every elemen
 
 <div class="key-concept">
   <div class="key-concept-title">Memory Coalescing</div>
-  <p>When adjacent threads (within a warp of 32 threads) access adjacent memory addresses, the GPU hardware can combine these into a single wide memory transaction. This is called <strong>coalescing</strong>, and it is one of the most important performance considerations in CUDA.</p>
+  <p>When adjacent threads (within a warp of 32 threads) access adjacent memory addresses, the GPU hardware can combine these into a single wide memory transaction. This is called <strong>coalescing</strong>, and it is one of the main performance considerations in CUDA.</p>
 </div>
 
 <p>
@@ -2073,7 +2073,7 @@ cudaDeviceSynchronize();
 <h2>11. Summary</h2>
 
 <p>
-The grid-stride loop is a deceptively simple pattern that solves a fundamental problem in GPU programming: how to map a fixed number of threads to an arbitrarily large dataset. Let us recap what we have learned:
+The grid-stride loop is a straightforward pattern that addresses a recurring problem in GPU programming: how to map a fixed number of threads to an arbitrarily large dataset. A quick recap of what the chapter covered:
 </p>
 
 <ol>
@@ -2089,7 +2089,7 @@ The grid-stride loop is a deceptively simple pattern that solves a fundamental p
 </ol>
 
 <div class="key-concept">
-  <div class="key-concept-title">The One Formula to Remember</div>
+  <div class="key-concept-title">The Core Formula</div>
   <p style="font-size: 14pt; text-align: center; margin: 10px 0;">
     <strong>Global ID</strong> = <code>blockIdx</code> × <code>blockDim</code> + <code>threadIdx</code>
   </p>
@@ -2099,7 +2099,7 @@ The grid-stride loop is a deceptively simple pattern that solves a fundamental p
 </div>
 
 <p>
-With this single pattern in your toolkit, you can write CUDA kernels that are correct, efficient, debuggable, and portable across GPU generations. It is the first pattern every CUDA programmer should learn, and it remains useful throughout one's entire career in GPU computing.
+With this pattern in your toolkit, you can write CUDA kernels that are correct, efficient, debuggable, and portable across GPU generations. It is a common early pattern to learn, and comes up often in GPU programming work.
 </p>
 
 <hr style="margin-top: 50px; border: none; border-top: 2px solid #333;"/>
@@ -2107,12 +2107,12 @@ With this single pattern in your toolkit, you can write CUDA kernels that are co
 End of Chapter — Grid-Stride Loops in CUDA Programming
 </p>
 
-<dev>
+<div>
  <a href="index.html" style="color:#0066cc">&larr; CUDA chapter index</a>
 </div>
 <div id="ai-disclaimer-banner" style="margin:60px auto 40px;padding-top:20px;border-top:1px solid #ddd;max-width:880px;font-family:'Helvetica Neue',Arial,sans-serif;font-size:10.5pt;color:#555;line-height:1.6">
   <strong style="color:#333">About this page.</strong>
-  The prose here was <em>written by AI</em> (Claude). The questions, the learning path, and the decisions about what to include are mine &mdash; I wanted to learn CUDA properly and used AI to help me turn my scratch notes into readable chapters. Please cross-reference with authoritative sources (<a href="https://docs.nvidia.com/cuda/" style="color:#0066cc">NVIDIA CUDA Programming Guide</a>, the <em>Programming Massively Parallel Processors</em> textbook, etc.) before relying on anything here for production work.
+  The prose here was <em>written using AI</em>. The questions, the learning path, and the decisions about what to include are mine &mdash; I wanted to learn CUDA properly and used AI to help me turn my scratch notes into readable chapters. Please cross-reference with authoritative sources (<a href="https://docs.nvidia.com/cuda/" style="color:#0066cc">NVIDIA CUDA Programming Guide</a>, the <em>Programming Massively Parallel Processors</em> textbook, etc.) before relying on anything here for production work.
   &nbsp;&middot;&nbsp;
 </div>
 </body>

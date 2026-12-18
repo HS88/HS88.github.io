@@ -591,7 +591,7 @@ Let's walk through <strong>A100 with TILE=16, 256 threads/block</strong>:
 </table>
 
 <p>
-Occupancy = 8 &times; 256 / 2048 = <strong>100%</strong>. Beautiful.
+Occupancy = 8 &times; 256 / 2048 = <strong>100%</strong>.
 </p>
 
 <p>Now the same with <strong>TILE=32, 1024 threads/block</strong>:</p>
@@ -1052,7 +1052,7 @@ matMulTiledStrided&lt;&lt;&lt;grid, block&gt;&gt;&gt;(A, B, C, 4096, 4096, 4096)
 
 <div class="note-box">
   <div class="note-box-title">Same kernel, two GPUs, only the grid changes</div>
-  Notice: the kernel code is <em>identical</em>. The block shape is <em>identical</em>. The only thing that changes is the grid size, driven by hardware capacity. That's the whole point of the grid-stride pattern &mdash; you tune the grid to the chip, not to the data.
+  Notice: the kernel code is <em>identical</em>. The block shape is <em>identical</em>. The only thing that changes is the grid size, driven by hardware capacity. That's the idea behind the grid-stride pattern &mdash; you tune the grid to the chip, not to the data.
 </div>
 
 <!-- ================================================================== -->
@@ -1363,7 +1363,7 @@ document.addEventListener('DOMContentLoaded', () => {
 </div>
 <div id="ai-disclaimer-banner" style="margin:60px auto 40px;padding-top:20px;border-top:1px solid #ddd;max-width:880px;font-family:'Helvetica Neue',Arial,sans-serif;font-size:10.5pt;color:#555;line-height:1.6">
   <strong style="color:#333">About this page.</strong>
-  The prose here was <em>written by AI</em> (Claude). The questions, the learning path, and the decisions about what to include are mine &mdash; I wanted to learn CUDA properly and used AI to help me turn my scratch notes into readable chapters. Please cross-reference with authoritative sources (<a href="https://docs.nvidia.com/cuda/" style="color:#0066cc">NVIDIA CUDA Programming Guide</a>, the <em>Programming Massively Parallel Processors</em> textbook, etc.) before relying on anything here for production work.
+  The prose here was <em>written by AI</em>. The questions, the learning path, and the decisions about what to include are mine &mdash; I wanted to learn CUDA properly and used AI to help me turn my scratch notes into readable chapters. Please cross-reference with authoritative sources (<a href="https://docs.nvidia.com/cuda/" style="color:#0066cc">NVIDIA CUDA Programming Guide</a>, the <em>Programming Massively Parallel Processors</em> textbook, etc.) before relying on anything here for production work.
   &nbsp;&middot;&nbsp;
 </div>
 </body>
