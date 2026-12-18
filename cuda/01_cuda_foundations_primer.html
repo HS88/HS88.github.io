@@ -388,73 +388,7 @@ What they do is use a <strong>common piece of memory</strong> that both of them 
 </p>
 
 <div class="diagram">
-  <svg width="720" height="320" viewBox="0 0 720 320">
-    <text x="360" y="22" text-anchor="middle" font-size="15" font-weight="bold" fill="#333">How Thread A "Gets" Thread B's Data — The Three-Step Pattern</text>
-
-    <!-- Step 1: WRITE -->
-    <rect x="30" y="50" width="660" height="70" rx="6" fill="#fff8e1" stroke="#f0a000" stroke-width="2"/>
-    <text x="50" y="72" font-size="12" font-weight="bold" fill="#b37700">Step 1 — WRITE:  Each thread writes its own value into its own slot of shared memory.</text>
-
-    <!-- Threads and arrows writing to shared mem -->
-    <g>
-      <circle cx="110" cy="100" r="12" fill="#a5d6a7" stroke="#2e7d32" stroke-width="1.5"/>
-      <text x="110" y="104" text-anchor="middle" font-size="8" font-weight="bold">T0</text>
-      <circle cx="220" cy="100" r="12" fill="#a5d6a7" stroke="#2e7d32" stroke-width="1.5"/>
-      <text x="220" y="104" text-anchor="middle" font-size="8" font-weight="bold">T1</text>
-      <circle cx="330" cy="100" r="12" fill="#a5d6a7" stroke="#2e7d32" stroke-width="1.5"/>
-      <text x="330" y="104" text-anchor="middle" font-size="8" font-weight="bold">T2</text>
-      <circle cx="440" cy="100" r="12" fill="#a5d6a7" stroke="#2e7d32" stroke-width="1.5"/>
-      <text x="440" y="104" text-anchor="middle" font-size="8" font-weight="bold">T3</text>
-    </g>
-
-    <!-- Step 2: BARRIER -->
-    <rect x="30" y="135" width="660" height="40" rx="6" fill="#ffecb3" stroke="#f0a000" stroke-width="2"/>
-    <text x="360" y="160" text-anchor="middle" font-size="13" font-weight="bold" fill="#b37700">Step 2 — BARRIER:  __syncthreads()  —  everyone waits here until the WRITE phase is complete.</text>
-
-    <!-- Step 3: READ -->
-    <rect x="30" y="190" width="660" height="80" rx="6" fill="#e8f5e9" stroke="#2e7d32" stroke-width="2"/>
-    <text x="50" y="212" font-size="12" font-weight="bold" fill="#2e7d32">Step 3 — READ:  Any thread can now read ANY slot (including slots other threads wrote).</text>
-
-    <!-- Threads reading, with arrows going to multiple slots -->
-    <g>
-      <circle cx="110" cy="243" r="12" fill="#a5d6a7" stroke="#2e7d32" stroke-width="1.5"/>
-      <text x="110" y="247" text-anchor="middle" font-size="8" font-weight="bold">T0</text>
-      <circle cx="220" cy="243" r="12" fill="#a5d6a7" stroke="#2e7d32" stroke-width="1.5"/>
-      <text x="220" y="247" text-anchor="middle" font-size="8" font-weight="bold">T1</text>
-      <circle cx="330" cy="243" r="12" fill="#a5d6a7" stroke="#2e7d32" stroke-width="1.5"/>
-      <text x="330" y="247" text-anchor="middle" font-size="8" font-weight="bold">T2</text>
-      <circle cx="440" cy="243" r="12" fill="#a5d6a7" stroke="#2e7d32" stroke-width="1.5"/>
-      <text x="440" y="247" text-anchor="middle" font-size="8" font-weight="bold">T3</text>
-    </g>
-
-    <!-- Shared memory on the right throughout -->
-    <rect x="510" y="92" width="170" height="170" rx="5" fill="#e1f5fe" stroke="#0288d1" stroke-width="2"/>
-    <text x="595" y="110" text-anchor="middle" font-size="10" font-weight="bold" fill="#01579b">shared memory</text>
-    <text x="595" y="124" text-anchor="middle" font-size="8" fill="#01579b">(one per block)</text>
-
-    <!-- Four slots -->
-    <rect x="525" y="135" width="30" height="24" fill="#fff" stroke="#0288d1"/>
-    <text x="540" y="151" text-anchor="middle" font-size="9" font-family="Courier New">s[0]</text>
-    <rect x="565" y="135" width="30" height="24" fill="#fff" stroke="#0288d1"/>
-    <text x="580" y="151" text-anchor="middle" font-size="9" font-family="Courier New">s[1]</text>
-    <rect x="605" y="135" width="30" height="24" fill="#fff" stroke="#0288d1"/>
-    <text x="620" y="151" text-anchor="middle" font-size="9" font-family="Courier New">s[2]</text>
-    <rect x="645" y="135" width="30" height="24" fill="#fff" stroke="#0288d1"/>
-    <text x="660" y="151" text-anchor="middle" font-size="9" font-family="Courier New">s[3]</text>
-
-    <text x="595" y="180" text-anchor="middle" font-size="8" fill="#01579b">after WRITE phase:</text>
-    <rect x="525" y="187" width="30" height="24" fill="#c8e6c8" stroke="#0288d1"/>
-    <text x="540" y="203" text-anchor="middle" font-size="9" font-family="Courier New">42</text>
-    <rect x="565" y="187" width="30" height="24" fill="#c8e6c8" stroke="#0288d1"/>
-    <text x="580" y="203" text-anchor="middle" font-size="9" font-family="Courier New">17</text>
-    <rect x="605" y="187" width="30" height="24" fill="#c8e6c8" stroke="#0288d1"/>
-    <text x="620" y="203" text-anchor="middle" font-size="9" font-family="Courier New">99</text>
-    <rect x="645" y="187" width="30" height="24" fill="#c8e6c8" stroke="#0288d1"/>
-    <text x="660" y="203" text-anchor="middle" font-size="9" font-family="Courier New">33</text>
-
-    <text x="595" y="233" text-anchor="middle" font-size="8" fill="#01579b">all 4 slots filled — safe to read</text>
-
-    <!-- Arrows: Step 1 WRITE arrows -->
+  <svg width="720" height="464" viewBox="0 0 720 464">
     <defs>
       <marker id="arr_w" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
         <polygon points="0 0, 8 3, 0 6" fill="#b37700"/>
@@ -463,19 +397,86 @@ What they do is use a <strong>common piece of memory</strong> that both of them 
         <polygon points="0 0, 8 3, 0 6" fill="#2e7d32"/>
       </marker>
     </defs>
-    <line x1="122" y1="100" x2="525" y2="147" stroke="#b37700" stroke-width="1" marker-end="url(#arr_w)"/>
-    <line x1="232" y1="100" x2="565" y2="147" stroke="#b37700" stroke-width="1" marker-end="url(#arr_w)"/>
-    <line x1="342" y1="100" x2="605" y2="147" stroke="#b37700" stroke-width="1" marker-end="url(#arr_w)"/>
-    <line x1="452" y1="100" x2="645" y2="147" stroke="#b37700" stroke-width="1" marker-end="url(#arr_w)"/>
 
-    <!-- Step 3 READ arrows: T0 reads from ALL slots, for example -->
-    <line x1="525" y1="199" x2="122" y2="245" stroke="#2e7d32" stroke-width="1" marker-end="url(#arr_r)" stroke-dasharray="3,2"/>
-    <line x1="565" y1="199" x2="122" y2="245" stroke="#2e7d32" stroke-width="1" marker-end="url(#arr_r)" stroke-dasharray="3,2"/>
-    <line x1="605" y1="199" x2="122" y2="245" stroke="#2e7d32" stroke-width="1" marker-end="url(#arr_r)" stroke-dasharray="3,2"/>
-    <line x1="645" y1="199" x2="122" y2="245" stroke="#2e7d32" stroke-width="1" marker-end="url(#arr_r)" stroke-dasharray="3,2"/>
+    <text x="360" y="24" text-anchor="middle" font-size="15" font-weight="bold" fill="#333">How Thread A "Gets" Thread B's Data — The Three-Step Pattern</text>
 
-    <text x="120" y="290" text-anchor="middle" font-size="9" fill="#2e7d32" font-weight="bold">T0 can now read all 4 slots — including the ones T1, T2, T3 wrote.</text>
-    <text x="120" y="304" text-anchor="middle" font-size="8" fill="#555" font-style="italic">(T1, T2, T3 do the same thing in parallel. Not shown to avoid spaghetti.)</text>
+    <!-- Step 1: WRITE -->
+    <rect x="20" y="40" width="680" height="138" rx="6" fill="#fff8e1" stroke="#f0a000" stroke-width="2"/>
+    <text x="36" y="62" font-size="12" font-weight="bold" fill="#b37700">Step 1 — WRITE:  Each thread writes its own value into its own slot of shared memory.</text>
+
+    <g>
+      <circle cx="145" cy="92" r="12" fill="#a5d6a7" stroke="#2e7d32" stroke-width="1.5"/>
+      <text x="145" y="95" text-anchor="middle" font-size="8" font-weight="bold">T0</text>
+      <circle cx="235" cy="92" r="12" fill="#a5d6a7" stroke="#2e7d32" stroke-width="1.5"/>
+      <text x="235" y="95" text-anchor="middle" font-size="8" font-weight="bold">T1</text>
+      <circle cx="325" cy="92" r="12" fill="#a5d6a7" stroke="#2e7d32" stroke-width="1.5"/>
+      <text x="325" y="95" text-anchor="middle" font-size="8" font-weight="bold">T2</text>
+      <circle cx="415" cy="92" r="12" fill="#a5d6a7" stroke="#2e7d32" stroke-width="1.5"/>
+      <text x="415" y="95" text-anchor="middle" font-size="8" font-weight="bold">T3</text>
+    </g>
+
+    <rect x="90" y="122" width="380" height="44" rx="5" fill="#e1f5fe" stroke="#0288d1" stroke-width="2"/>
+    <rect x="115" y="132" width="60" height="24" fill="#fff" stroke="#0288d1"/>
+    <text x="145" y="148" text-anchor="middle" font-size="9" font-family="Courier New">s[0]</text>
+    <rect x="205" y="132" width="60" height="24" fill="#fff" stroke="#0288d1"/>
+    <text x="235" y="148" text-anchor="middle" font-size="9" font-family="Courier New">s[1]</text>
+    <rect x="295" y="132" width="60" height="24" fill="#fff" stroke="#0288d1"/>
+    <text x="325" y="148" text-anchor="middle" font-size="9" font-family="Courier New">s[2]</text>
+    <rect x="385" y="132" width="60" height="24" fill="#fff" stroke="#0288d1"/>
+    <text x="415" y="148" text-anchor="middle" font-size="9" font-family="Courier New">s[3]</text>
+    <text x="486" y="141" font-size="10" font-weight="bold" fill="#01579b">shared memory</text>
+    <text x="486" y="154" font-size="8" fill="#01579b">(one per block)</text>
+
+    <!-- Each thread writes only its own slot -->
+    <line x1="145" y1="106" x2="145" y2="132" stroke="#b37700" stroke-width="1" marker-end="url(#arr_w)"/>
+    <text x="151" y="118" font-size="9" font-family="Courier New" fill="#b37700">42</text>
+    <line x1="235" y1="106" x2="235" y2="132" stroke="#b37700" stroke-width="1" marker-end="url(#arr_w)"/>
+    <text x="241" y="118" font-size="9" font-family="Courier New" fill="#b37700">17</text>
+    <line x1="325" y1="106" x2="325" y2="132" stroke="#b37700" stroke-width="1" marker-end="url(#arr_w)"/>
+    <text x="331" y="118" font-size="9" font-family="Courier New" fill="#b37700">99</text>
+    <line x1="415" y1="106" x2="415" y2="132" stroke="#b37700" stroke-width="1" marker-end="url(#arr_w)"/>
+    <text x="421" y="118" font-size="9" font-family="Courier New" fill="#b37700">33</text>
+
+    <!-- Step 2: BARRIER -->
+    <rect x="20" y="190" width="680" height="50" rx="6" fill="#ffecb3" stroke="#f0a000" stroke-width="2"/>
+    <text x="360" y="210" text-anchor="middle" font-size="13" font-weight="bold" fill="#b37700">Step 2 — BARRIER:  __syncthreads()</text>
+    <text x="360" y="228" text-anchor="middle" font-size="12" fill="#b37700">everyone waits here until the WRITE phase is complete.</text>
+
+    <!-- Step 3: READ -->
+    <rect x="20" y="252" width="680" height="170" rx="6" fill="#e8f5e9" stroke="#2e7d32" stroke-width="2"/>
+    <text x="36" y="274" font-size="12" font-weight="bold" fill="#2e7d32">Step 3 — READ:  Any thread can now read ANY slot (including slots other threads wrote).</text>
+
+    <g>
+      <circle cx="145" cy="306" r="12" fill="#a5d6a7" stroke="#2e7d32" stroke-width="1.5"/>
+      <text x="145" y="309" text-anchor="middle" font-size="8" font-weight="bold">T0</text>
+      <circle cx="235" cy="306" r="12" fill="#a5d6a7" stroke="#2e7d32" stroke-width="1.5"/>
+      <text x="235" y="309" text-anchor="middle" font-size="8" font-weight="bold">T1</text>
+      <circle cx="325" cy="306" r="12" fill="#a5d6a7" stroke="#2e7d32" stroke-width="1.5"/>
+      <text x="325" y="309" text-anchor="middle" font-size="8" font-weight="bold">T2</text>
+      <circle cx="415" cy="306" r="12" fill="#a5d6a7" stroke="#2e7d32" stroke-width="1.5"/>
+      <text x="415" y="309" text-anchor="middle" font-size="8" font-weight="bold">T3</text>
+    </g>
+
+    <rect x="90" y="366" width="380" height="44" rx="5" fill="#e1f5fe" stroke="#0288d1" stroke-width="2"/>
+    <rect x="115" y="376" width="60" height="24" fill="#c8e6c8" stroke="#0288d1"/>
+    <text x="145" y="392" text-anchor="middle" font-size="9" font-family="Courier New">s[0]=42</text>
+    <rect x="205" y="376" width="60" height="24" fill="#c8e6c8" stroke="#0288d1"/>
+    <text x="235" y="392" text-anchor="middle" font-size="9" font-family="Courier New">s[1]=17</text>
+    <rect x="295" y="376" width="60" height="24" fill="#c8e6c8" stroke="#0288d1"/>
+    <text x="325" y="392" text-anchor="middle" font-size="9" font-family="Courier New">s[2]=99</text>
+    <rect x="385" y="376" width="60" height="24" fill="#c8e6c8" stroke="#0288d1"/>
+    <text x="415" y="392" text-anchor="middle" font-size="9" font-family="Courier New">s[3]=33</text>
+    <text x="486" y="385" font-size="10" font-weight="bold" fill="#01579b">shared memory</text>
+    <text x="486" y="398" font-size="8" fill="#01579b">all 4 slots filled — safe to read</text>
+
+    <!-- T0 reads from ALL slots, for example -->
+    <line x1="145" y1="376" x2="145" y2="320" stroke="#2e7d32" stroke-width="1" marker-end="url(#arr_r)" stroke-dasharray="3,2"/>
+    <path d="M 235 376 Q 163.8 341.3 151.6 318.4" fill="none" stroke="#2e7d32" stroke-width="1" marker-end="url(#arr_r)" stroke-dasharray="3,2"/>
+    <path d="M 325 376 Q 184.4 336.8 156.0 314.6" fill="none" stroke="#2e7d32" stroke-width="1" marker-end="url(#arr_r)" stroke-dasharray="3,2"/>
+    <path d="M 415 376 Q 202.7 322.5 158.5 309.9" fill="none" stroke="#2e7d32" stroke-width="1" marker-end="url(#arr_r)" stroke-dasharray="3,2"/>
+
+    <text x="360" y="440" text-anchor="middle" font-size="9" fill="#2e7d32" font-weight="bold">T0 can now read all 4 slots — including the ones T1, T2, T3 wrote.</text>
+    <text x="360" y="454" text-anchor="middle" font-size="8" fill="#555" font-style="italic">(T1, T2, T3 do the same thing in parallel. Not shown to avoid spaghetti.)</text>
   </svg>
   <div class="diagram-caption">Figure 6.1 — The three-step pattern. In step 1, each thread writes its own value to its own slot — no thread is reading anything from anyone else. In step 2, everyone waits. In step 3, any thread may read any slot. Thread 0 reading s[2] isn't "reaching into" Thread 2 — it's just looking at a slot in a common memory region that happens to have been written by Thread 2.</div>
 </div>
