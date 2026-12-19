@@ -285,7 +285,7 @@
 
 <div class="epigraph">
   "Occupancy is not a goal — it's a budget. The chip gives you a fixed number of threads, warps, blocks, and bytes per SM. Your job is to spend that budget so no resource is wasted and no resource is overbooked."
-  <div class="epigraph-author">— The engineer's view of CUDA tuning</div>
+  <div class="epigraph-author">— the author, after Volkov (GTC 2010) and the CUDA Programming Guide</div>
 </div>
 
 <p>
@@ -305,11 +305,6 @@ Pick them wrong and the chip sits half-idle, or your kernel refuses to launch be
 <p>
 This chapter gives you a repeatable, hardware-first <strong>process</strong> for picking all three. By the end you'll have a step-by-step recipe you can run by hand, a cheat sheet for common GPUs, and an interactive calculator that does the arithmetic for you.
 </p>
-
-<div class="anchor-box">
-  <strong>The one sentence to remember:</strong><br>
-  Pick block size first (multiple of 32, shaped like your data). Then size the tile so shared memory lets at least 2 blocks live per SM. Then verify occupancy. Then launch 2&ndash;4&times; as many blocks as the chip can hold at once, and let grid-stride handle the rest.
-</div>
 
 <div class="toc">
   <h3>Contents of This Chapter</h3>
