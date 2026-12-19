@@ -299,11 +299,6 @@ This appendix ties the previous two chapters together with a single end-to-end w
 Modern GPUs (Hopper, Ampere, Ada) have specs so generous that the grid-stride pattern often <em>looks</em> optional — you can simply launch one block per output tile and the hardware shrugs. On an older GPU like the GT200, the budget is tight enough that the combined pattern isn't a stylistic preference, it's an <em>engineering necessity</em>. Grounding the example on GT200 makes the "why" of every launch choice visible.
 </p>
 
-<div class="note-box">
-  <div class="note-box-title">GT200 In One Sentence</div>
-  Released June 2008, the GT200 is the chip at the heart of the GeForce GTX 280 / 285 and the Tesla C1060 / S1070. It has 30 streaming multiprocessors, each hosting 8 CUDA cores, for a total of 240 CUDA cores. Compute capability 1.3.
-</div>
-
 <!-- ================================================================== -->
 <h2>2. The GT200 Hardware Budget</h2>
 
@@ -315,7 +310,7 @@ Modern GPUs (Hopper, Ampere, Ada) have specs so generous that the grid-stride pa
   <tr><td>Max threads per block</td><td><strong>512</strong></td><td>Hard ceiling on <code>blockDim.x × blockDim.y × blockDim.z</code>.</td></tr>
   <tr><td>Max resident threads per SM</td><td><strong>1,024</strong></td><td>Occupancy cap. 1,024 = 32 warps of 32 threads.</td></tr>
   <tr><td>Max resident blocks per SM</td><td><strong>8</strong></td><td>So blocks of 128 threads × 8 = 1,024 fits perfectly.</td></tr>
-  <tr><td>Warp size</td><td><strong>32</strong></td><td>Fundamental scheduling unit. Always true across all CC.</td></tr>
+  <tr><td>Warp size</td><td><strong>32</strong></td><td>Fundamental scheduling unit.</td></tr>
   <tr><td>Shared memory per SM</td><td><strong>16 KB</strong></td><td>If each block uses 8 KB, only 2 blocks fit per SM.</td></tr>
   <tr><td>Registers per SM (32-bit)</td><td><strong>16,384</strong></td><td>Divided among resident threads.</td></tr>
   <tr><td>Max grid dim.x, grid dim.y</td><td><strong>65,535</strong></td><td>Grids bigger than this in any axis are impossible.</td></tr>
@@ -484,7 +479,7 @@ Why this exact shape?
 </ul>
 
 <div class="diagram">
-  <svg width="720" height="310" viewBox="0 0 720 310">
+  <svg width="720" height="338" viewBox="0 0 720 338">
     <text x="360" y="22" text-anchor="middle" font-size="14" font-weight="bold" fill="#333">The Inputs and the Expected Output (All Values)</text>
 
     <!-- Matrix A : 5 rows × 4 cols, at x=30-178 -->
@@ -496,7 +491,7 @@ Why this exact shape?
       <text x="120" y="63" font-size="8" fill="#666">k=2</text>
       <text x="150" y="63" font-size="8" fill="#666">k=3</text>
       <!-- row labels and cells -->
-      <text x="38" y="83" font-size="8" fill="#666">r=0</text>
+      <text x="33" y="83" font-size="8" fill="#666">r=0</text>
       <rect x="45" y="68" width="30" height="20" fill="#e3f2fd" stroke="#1565c0"/>
       <text x="60" y="82">1</text>
       <rect x="75" y="68" width="30" height="20" fill="#e3f2fd" stroke="#1565c0"/>
@@ -506,7 +501,7 @@ Why this exact shape?
       <rect x="135" y="68" width="30" height="20" fill="#e3f2fd" stroke="#1565c0"/>
       <text x="150" y="82">4</text>
 
-      <text x="38" y="103" font-size="8" fill="#666">r=1</text>
+      <text x="33" y="103" font-size="8" fill="#666">r=1</text>
       <rect x="45" y="88" width="30" height="20" fill="#e3f2fd" stroke="#1565c0"/>
       <text x="60" y="102">5</text>
       <rect x="75" y="88" width="30" height="20" fill="#e3f2fd" stroke="#1565c0"/>
@@ -516,7 +511,7 @@ Why this exact shape?
       <rect x="135" y="88" width="30" height="20" fill="#e3f2fd" stroke="#1565c0"/>
       <text x="150" y="102">8</text>
 
-      <text x="38" y="123" font-size="8" fill="#666">r=2</text>
+      <text x="33" y="123" font-size="8" fill="#666">r=2</text>
       <rect x="45" y="108" width="30" height="20" fill="#e3f2fd" stroke="#1565c0"/>
       <text x="60" y="122">9</text>
       <rect x="75" y="108" width="30" height="20" fill="#e3f2fd" stroke="#1565c0"/>
@@ -526,7 +521,7 @@ Why this exact shape?
       <rect x="135" y="108" width="30" height="20" fill="#e3f2fd" stroke="#1565c0"/>
       <text x="150" y="122">12</text>
 
-      <text x="38" y="143" font-size="8" fill="#666">r=3</text>
+      <text x="33" y="143" font-size="8" fill="#666">r=3</text>
       <rect x="45" y="128" width="30" height="20" fill="#e3f2fd" stroke="#1565c0"/>
       <text x="60" y="142">13</text>
       <rect x="75" y="128" width="30" height="20" fill="#e3f2fd" stroke="#1565c0"/>
@@ -536,7 +531,7 @@ Why this exact shape?
       <rect x="135" y="128" width="30" height="20" fill="#e3f2fd" stroke="#1565c0"/>
       <text x="150" y="142">16</text>
 
-      <text x="38" y="163" font-size="8" fill="#666">r=4</text>
+      <text x="33" y="163" font-size="8" fill="#666">r=4</text>
       <rect x="45" y="148" width="30" height="20" fill="#bbdefb" stroke="#1565c0"/>
       <text x="60" y="162">17</text>
       <rect x="75" y="148" width="30" height="20" fill="#bbdefb" stroke="#1565c0"/>
@@ -548,7 +543,7 @@ Why this exact shape?
     </g>
 
     <!-- × -->
-    <text x="200" y="118" text-anchor="middle" font-size="24" font-weight="bold" fill="#333">×</text>
+    <text x="188" y="118" text-anchor="middle" font-size="24" font-weight="bold" fill="#333">×</text>
 
     <!-- Matrix B : 4 rows × 7 cols at x=225-460 -->
     <text x="340" y="48" text-anchor="middle" font-size="11" font-weight="bold" fill="#c62828">B (4 × 7)</text>
@@ -562,7 +557,7 @@ Why this exact shape?
       <text x="425" y="63" font-size="8" fill="#666">c=6</text>
 
       <!-- Row k=0: all 1s -->
-      <text x="225" y="83" font-size="8" fill="#666">k=0</text>
+      <text x="218" y="83" font-size="8" fill="#666">k=0</text>
       <rect x="230" y="68" width="30" height="20" fill="#ffebee" stroke="#c62828"/><text x="245" y="82">1</text>
       <rect x="260" y="68" width="30" height="20" fill="#ffebee" stroke="#c62828"/><text x="275" y="82">1</text>
       <rect x="290" y="68" width="30" height="20" fill="#ffebee" stroke="#c62828"/><text x="305" y="82">1</text>
@@ -572,7 +567,7 @@ Why this exact shape?
       <rect x="410" y="68" width="30" height="20" fill="#ef9a9a" stroke="#c62828"/><text x="425" y="82">1</text>
 
       <!-- Row k=1: all 2s -->
-      <text x="225" y="103" font-size="8" fill="#666">k=1</text>
+      <text x="218" y="103" font-size="8" fill="#666">k=1</text>
       <rect x="230" y="88" width="30" height="20" fill="#ffebee" stroke="#c62828"/><text x="245" y="102">2</text>
       <rect x="260" y="88" width="30" height="20" fill="#ffebee" stroke="#c62828"/><text x="275" y="102">2</text>
       <rect x="290" y="88" width="30" height="20" fill="#ffebee" stroke="#c62828"/><text x="305" y="102">2</text>
@@ -582,7 +577,7 @@ Why this exact shape?
       <rect x="410" y="88" width="30" height="20" fill="#ef9a9a" stroke="#c62828"/><text x="425" y="102">2</text>
 
       <!-- Row k=2: all 3s -->
-      <text x="225" y="123" font-size="8" fill="#666">k=2</text>
+      <text x="218" y="123" font-size="8" fill="#666">k=2</text>
       <rect x="230" y="108" width="30" height="20" fill="#ffebee" stroke="#c62828"/><text x="245" y="122">3</text>
       <rect x="260" y="108" width="30" height="20" fill="#ffebee" stroke="#c62828"/><text x="275" y="122">3</text>
       <rect x="290" y="108" width="30" height="20" fill="#ffebee" stroke="#c62828"/><text x="305" y="122">3</text>
@@ -592,7 +587,7 @@ Why this exact shape?
       <rect x="410" y="108" width="30" height="20" fill="#ef9a9a" stroke="#c62828"/><text x="425" y="122">3</text>
 
       <!-- Row k=3: all 4s -->
-      <text x="225" y="143" font-size="8" fill="#666">k=3</text>
+      <text x="218" y="143" font-size="8" fill="#666">k=3</text>
       <rect x="230" y="128" width="30" height="20" fill="#ffebee" stroke="#c62828"/><text x="245" y="142">4</text>
       <rect x="260" y="128" width="30" height="20" fill="#ffebee" stroke="#c62828"/><text x="275" y="142">4</text>
       <rect x="290" y="128" width="30" height="20" fill="#ffebee" stroke="#c62828"/><text x="305" y="142">4</text>
@@ -601,67 +596,70 @@ Why this exact shape?
       <rect x="380" y="128" width="30" height="20" fill="#ffebee" stroke="#c62828"/><text x="395" y="142">4</text>
       <rect x="410" y="128" width="30" height="20" fill="#ef9a9a" stroke="#c62828"/><text x="425" y="142">4</text>
     </g>
-    <text x="340" y="180" text-anchor="middle" font-size="9" fill="#555" font-style="italic">(col 6 — the rightmost — highlighted to foreshadow the corner case)</text>
+    <text x="340" y="185" text-anchor="middle" font-size="9" fill="#555" font-style="italic">(col 6 — the rightmost — highlighted</text>
+    <text x="340" y="197" text-anchor="middle" font-size="9" fill="#555" font-style="italic">to foreshadow the corner case)</text>
 
     <!-- = -->
-    <text x="490" y="118" text-anchor="middle" font-size="24" font-weight="bold" fill="#333">=</text>
+    <text x="465" y="118" text-anchor="middle" font-size="24" font-weight="bold" fill="#333">=</text>
 
-    <!-- Matrix C : 5 rows × 7 cols, at x=515-725 -->
-    <text x="620" y="48" text-anchor="middle" font-size="11" font-weight="bold" fill="#2e7d32">C (5 × 7)</text>
+    <!-- Matrix C : 5 rows × 7 cols, at x=490-700 -->
+    <text x="595" y="48" text-anchor="middle" font-size="11" font-weight="bold" fill="#2e7d32">C (5 × 7)</text>
     <g font-size="9" text-anchor="middle" font-family="Courier New">
       <!-- Row 0: all 30 -->
-      <rect x="515" y="68" width="30" height="20" fill="#c8e6c8" stroke="#2e7d32"/><text x="530" y="82">30</text>
-      <rect x="545" y="68" width="30" height="20" fill="#c8e6c8" stroke="#2e7d32"/><text x="560" y="82">30</text>
-      <rect x="575" y="68" width="30" height="20" fill="#c8e6c8" stroke="#2e7d32"/><text x="590" y="82">30</text>
-      <rect x="605" y="68" width="30" height="20" fill="#c8e6c8" stroke="#2e7d32"/><text x="620" y="82">30</text>
-      <rect x="635" y="68" width="30" height="20" fill="#c8e6c8" stroke="#2e7d32"/><text x="650" y="82">30</text>
-      <rect x="665" y="68" width="30" height="20" fill="#c8e6c8" stroke="#2e7d32"/><text x="680" y="82">30</text>
-      <rect x="695" y="68" width="30" height="20" fill="#c8e6c8" stroke="#2e7d32"/><text x="710" y="82">30</text>
+      <rect x="490" y="68" width="30" height="20" fill="#c8e6c8" stroke="#2e7d32"/><text x="505" y="82">30</text>
+      <rect x="520" y="68" width="30" height="20" fill="#c8e6c8" stroke="#2e7d32"/><text x="535" y="82">30</text>
+      <rect x="550" y="68" width="30" height="20" fill="#c8e6c8" stroke="#2e7d32"/><text x="565" y="82">30</text>
+      <rect x="580" y="68" width="30" height="20" fill="#c8e6c8" stroke="#2e7d32"/><text x="595" y="82">30</text>
+      <rect x="610" y="68" width="30" height="20" fill="#c8e6c8" stroke="#2e7d32"/><text x="625" y="82">30</text>
+      <rect x="640" y="68" width="30" height="20" fill="#c8e6c8" stroke="#2e7d32"/><text x="655" y="82">30</text>
+      <rect x="670" y="68" width="30" height="20" fill="#c8e6c8" stroke="#2e7d32"/><text x="685" y="82">30</text>
 
       <!-- Row 1: all 70 -->
-      <rect x="515" y="88" width="30" height="20" fill="#c8e6c8" stroke="#2e7d32"/><text x="530" y="102">70</text>
-      <rect x="545" y="88" width="30" height="20" fill="#c8e6c8" stroke="#2e7d32"/><text x="560" y="102">70</text>
-      <rect x="575" y="88" width="30" height="20" fill="#c8e6c8" stroke="#2e7d32"/><text x="590" y="102">70</text>
-      <rect x="605" y="88" width="30" height="20" fill="#c8e6c8" stroke="#2e7d32"/><text x="620" y="102">70</text>
-      <rect x="635" y="88" width="30" height="20" fill="#c8e6c8" stroke="#2e7d32"/><text x="650" y="102">70</text>
-      <rect x="665" y="88" width="30" height="20" fill="#c8e6c8" stroke="#2e7d32"/><text x="680" y="102">70</text>
-      <rect x="695" y="88" width="30" height="20" fill="#c8e6c8" stroke="#2e7d32"/><text x="710" y="102">70</text>
+      <rect x="490" y="88" width="30" height="20" fill="#c8e6c8" stroke="#2e7d32"/><text x="505" y="102">70</text>
+      <rect x="520" y="88" width="30" height="20" fill="#c8e6c8" stroke="#2e7d32"/><text x="535" y="102">70</text>
+      <rect x="550" y="88" width="30" height="20" fill="#c8e6c8" stroke="#2e7d32"/><text x="565" y="102">70</text>
+      <rect x="580" y="88" width="30" height="20" fill="#c8e6c8" stroke="#2e7d32"/><text x="595" y="102">70</text>
+      <rect x="610" y="88" width="30" height="20" fill="#c8e6c8" stroke="#2e7d32"/><text x="625" y="102">70</text>
+      <rect x="640" y="88" width="30" height="20" fill="#c8e6c8" stroke="#2e7d32"/><text x="655" y="102">70</text>
+      <rect x="670" y="88" width="30" height="20" fill="#c8e6c8" stroke="#2e7d32"/><text x="685" y="102">70</text>
 
       <!-- Row 2: all 110 -->
-      <rect x="515" y="108" width="30" height="20" fill="#c8e6c8" stroke="#2e7d32"/><text x="530" y="122">110</text>
-      <rect x="545" y="108" width="30" height="20" fill="#c8e6c8" stroke="#2e7d32"/><text x="560" y="122">110</text>
-      <rect x="575" y="108" width="30" height="20" fill="#c8e6c8" stroke="#2e7d32"/><text x="590" y="122">110</text>
-      <rect x="605" y="108" width="30" height="20" fill="#c8e6c8" stroke="#2e7d32"/><text x="620" y="122">110</text>
-      <rect x="635" y="108" width="30" height="20" fill="#c8e6c8" stroke="#2e7d32"/><text x="650" y="122">110</text>
-      <rect x="665" y="108" width="30" height="20" fill="#c8e6c8" stroke="#2e7d32"/><text x="680" y="122">110</text>
-      <rect x="695" y="108" width="30" height="20" fill="#c8e6c8" stroke="#2e7d32"/><text x="710" y="122">110</text>
+      <rect x="490" y="108" width="30" height="20" fill="#c8e6c8" stroke="#2e7d32"/><text x="505" y="122">110</text>
+      <rect x="520" y="108" width="30" height="20" fill="#c8e6c8" stroke="#2e7d32"/><text x="535" y="122">110</text>
+      <rect x="550" y="108" width="30" height="20" fill="#c8e6c8" stroke="#2e7d32"/><text x="565" y="122">110</text>
+      <rect x="580" y="108" width="30" height="20" fill="#c8e6c8" stroke="#2e7d32"/><text x="595" y="122">110</text>
+      <rect x="610" y="108" width="30" height="20" fill="#c8e6c8" stroke="#2e7d32"/><text x="625" y="122">110</text>
+      <rect x="640" y="108" width="30" height="20" fill="#c8e6c8" stroke="#2e7d32"/><text x="655" y="122">110</text>
+      <rect x="670" y="108" width="30" height="20" fill="#c8e6c8" stroke="#2e7d32"/><text x="685" y="122">110</text>
 
       <!-- Row 3: all 150 -->
-      <rect x="515" y="128" width="30" height="20" fill="#c8e6c8" stroke="#2e7d32"/><text x="530" y="142">150</text>
-      <rect x="545" y="128" width="30" height="20" fill="#c8e6c8" stroke="#2e7d32"/><text x="560" y="142">150</text>
-      <rect x="575" y="128" width="30" height="20" fill="#c8e6c8" stroke="#2e7d32"/><text x="590" y="142">150</text>
-      <rect x="605" y="128" width="30" height="20" fill="#c8e6c8" stroke="#2e7d32"/><text x="620" y="142">150</text>
-      <rect x="635" y="128" width="30" height="20" fill="#c8e6c8" stroke="#2e7d32"/><text x="650" y="142">150</text>
-      <rect x="665" y="128" width="30" height="20" fill="#c8e6c8" stroke="#2e7d32"/><text x="680" y="142">150</text>
-      <rect x="695" y="128" width="30" height="20" fill="#c8e6c8" stroke="#2e7d32"/><text x="710" y="142">150</text>
+      <rect x="490" y="128" width="30" height="20" fill="#c8e6c8" stroke="#2e7d32"/><text x="505" y="142">150</text>
+      <rect x="520" y="128" width="30" height="20" fill="#c8e6c8" stroke="#2e7d32"/><text x="535" y="142">150</text>
+      <rect x="550" y="128" width="30" height="20" fill="#c8e6c8" stroke="#2e7d32"/><text x="565" y="142">150</text>
+      <rect x="580" y="128" width="30" height="20" fill="#c8e6c8" stroke="#2e7d32"/><text x="595" y="142">150</text>
+      <rect x="610" y="128" width="30" height="20" fill="#c8e6c8" stroke="#2e7d32"/><text x="625" y="142">150</text>
+      <rect x="640" y="128" width="30" height="20" fill="#c8e6c8" stroke="#2e7d32"/><text x="655" y="142">150</text>
+      <rect x="670" y="128" width="30" height="20" fill="#c8e6c8" stroke="#2e7d32"/><text x="685" y="142">150</text>
 
       <!-- Row 4: all 190 -->
-      <rect x="515" y="148" width="30" height="20" fill="#a5d6a7" stroke="#2e7d32"/><text x="530" y="162">190</text>
-      <rect x="545" y="148" width="30" height="20" fill="#a5d6a7" stroke="#2e7d32"/><text x="560" y="162">190</text>
-      <rect x="575" y="148" width="30" height="20" fill="#a5d6a7" stroke="#2e7d32"/><text x="590" y="162">190</text>
-      <rect x="605" y="148" width="30" height="20" fill="#a5d6a7" stroke="#2e7d32"/><text x="620" y="162">190</text>
-      <rect x="635" y="148" width="30" height="20" fill="#a5d6a7" stroke="#2e7d32"/><text x="650" y="162">190</text>
-      <rect x="665" y="148" width="30" height="20" fill="#a5d6a7" stroke="#2e7d32"/><text x="680" y="162">190</text>
-      <rect x="695" y="148" width="30" height="20" fill="#66bb6a" stroke="#2e7d32" stroke-width="2"/><text x="710" y="162" fill="#fff" font-weight="bold">190</text>
+      <rect x="490" y="148" width="30" height="20" fill="#a5d6a7" stroke="#2e7d32"/><text x="505" y="162">190</text>
+      <rect x="520" y="148" width="30" height="20" fill="#a5d6a7" stroke="#2e7d32"/><text x="535" y="162">190</text>
+      <rect x="550" y="148" width="30" height="20" fill="#a5d6a7" stroke="#2e7d32"/><text x="565" y="162">190</text>
+      <rect x="580" y="148" width="30" height="20" fill="#a5d6a7" stroke="#2e7d32"/><text x="595" y="162">190</text>
+      <rect x="610" y="148" width="30" height="20" fill="#a5d6a7" stroke="#2e7d32"/><text x="625" y="162">190</text>
+      <rect x="640" y="148" width="30" height="20" fill="#a5d6a7" stroke="#2e7d32"/><text x="655" y="162">190</text>
+      <rect x="670" y="148" width="30" height="20" fill="#66bb6a" stroke="#2e7d32" stroke-width="2"/><text x="685" y="162" fill="#fff" font-weight="bold">190</text>
     </g>
-    <text x="620" y="183" text-anchor="middle" font-size="9" fill="#555" font-style="italic">(we will hand-trace the dark green cell: C[4, 6] = 190)</text>
+    <text x="595" y="185" text-anchor="middle" font-size="9" fill="#555" font-style="italic">(we will hand-trace the dark green cell:</text>
+    <text x="595" y="197" text-anchor="middle" font-size="9" fill="#555" font-style="italic">C[4, 6] = 190)</text>
 
     <!-- Summary of the row formula -->
-    <rect x="30" y="200" width="660" height="98" fill="#fff8e1" stroke="#f0a000" stroke-width="2" rx="6"/>
-    <text x="360" y="222" text-anchor="middle" font-size="12" font-weight="bold" fill="#b37700">How Each Output Cell Is Computed</text>
-    <text x="45" y="245" font-size="10" fill="#333">C[r, c] = A[r,0]·B[0,c] + A[r,1]·B[1,c] + A[r,2]·B[2,c] + A[r,3]·B[3,c]</text>
-    <text x="45" y="263" font-size="10" fill="#333">Since every row of B is constant and every column of B is the same across rows, the result depends only on the row of A:</text>
-    <text x="45" y="281" font-size="10" fill="#333" font-family="Courier New">C[r, c] = A[r,0]·1 + A[r,1]·2 + A[r,2]·3 + A[r,3]·4  &nbsp; → &nbsp; row 0: 30, row 1: 70, row 2: 110, row 3: 150, row 4: 190.</text>
+    <rect x="30" y="210" width="660" height="116" fill="#fff8e1" stroke="#f0a000" stroke-width="2" rx="6"/>
+    <text x="360" y="232" text-anchor="middle" font-size="12" font-weight="bold" fill="#b37700">How Each Output Cell Is Computed</text>
+    <text x="45" y="255" font-size="10" fill="#333">C[r, c] = A[r,0]·B[0,c] + A[r,1]·B[1,c] + A[r,2]·B[2,c] + A[r,3]·B[3,c]</text>
+    <text x="45" y="273" font-size="10" fill="#333">Since every row of B is constant and every column of B is the same across rows, the result depends only on the row of A:</text>
+    <text x="45" y="291" font-size="10" fill="#333" font-family="Courier New">C[r, c] = A[r,0]·1 + A[r,1]·2 + A[r,2]·3 + A[r,3]·4</text>
+    <text x="93" y="309" font-size="10" fill="#333" font-family="Courier New">→ row 0: 30, row 1: 70, row 2: 110, row 3: 150, row 4: 190.</text>
   </svg>
   <div class="diagram-caption">Figure 3.1 — The concrete inputs we will trace. B is constructed so that every column of B is identical, which makes every column of C identical too. This isn't a limitation of the algorithm; it's a choice that makes hand-verification trivial — we only need to remember one number per row of C.</div>
 </div>
@@ -979,8 +977,8 @@ Total: 4 + 4 + 2 + 2 = <strong>12 tiles</strong>. Every tile is covered exactly 
       <text x="10" y="130" font-size="9" fill="#333">· ¼ = only one real cell</text>
       <text x="10" y="155" font-size="9" fill="#c62828" font-weight="bold">★ tile(2,3): the corner</text>
       <text x="10" y="167" font-size="9" fill="#c62828">&nbsp;&nbsp; we will hand-trace</text>
-      <text x="10" y="179" font-size="9" fill="#c62828">&nbsp;&nbsp; next. Only C[4,6] is</text>
-      <text x="10" y="191" font-size="9" fill="#c62828">&nbsp;&nbsp; a real output; the</text>
+      <text x="10" y="179" font-size="9" fill="#c62828">&nbsp;&nbsp; next. C[4,6] is</text>
+      <text x="10" y="191" font-size="9" fill="#c62828">&nbsp;&nbsp; a real output</text>
     </g>
 
     <!-- Stride arrows for block (0,0) -->
@@ -1515,7 +1513,7 @@ Interior tile: 4 valid writes, no padding needed. Corner tile: 1 valid write, 3 
     <text x="50" y="276" font-size="10" fill="#333" font-weight="bold">Solves:</text>
     <text x="115" y="276" font-size="10" fill="#333">"redundant global memory reads make the kernel memory-bound" (bandwidth / speed).</text>
 
-    <text x="360" y="315" text-anchor="middle" font-size="11" fill="#333" font-style="italic">The outer axis makes the kernel <strong>scale</strong>. The inner axis makes it <strong>fast</strong>. Both are needed for a real production kernel.</text>
+    <text x="360" y="315" text-anchor="middle" font-size="11" fill="#333" font-style="italic">The outer axis makes the kernel scale. The inner axis makes it fast. Both are needed for a real production kernel.</text>
   </svg>
   <div class="diagram-caption">Figure 9.1 — The combined pattern decomposes into two independent axes. The block-level grid-stride loop is "where do I go next after finishing this tile?"; the shared-memory tiling is "how do I compute this one tile efficiently?". Each solves a different problem; together they are complete.</div>
 </div>
@@ -1537,10 +1535,10 @@ If you can look at the trace of C[4, 6] = 190 and see <em>why</em> every zero go
 
 <hr style="margin-top: 50px; border: none; border-top: 2px solid #333;"/>
 <p style="text-align: center; font-style: italic; color: #666; margin-top: 20px;">
-End of Appendix — A Worked Example on GT200
+End of Appendix — A Worked Example
 </p>
 
-<dev>
+<div>
  <a href="index.html" style="color:#0066cc">&larr; CUDA chapter index</a>
 </div>
 <div id="ai-disclaimer-banner" style="margin:60px auto 40px;padding-top:20px;border-top:1px solid #ddd;max-width:880px;font-family:'Helvetica Neue',Arial,sans-serif;font-size:10.5pt;color:#555;line-height:1.6">
