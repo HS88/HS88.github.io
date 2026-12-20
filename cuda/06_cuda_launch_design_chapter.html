@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>Designing Launch Dimensions: Grid, Block, and Tile Size from the Hardware Up</title>
+<title>Chapter: Designing Launch Dimensions — Grid, Block, and Tile Size from the Hardware Up</title>
 <style>
   @page { size: A4; margin: 2.5cm 2cm; }
   body {
@@ -16,7 +16,7 @@
     background: #fff;
   }
   h1 {
-    font-size: 26pt;
+    font-size: 28pt;
     margin-top: 5px;
     margin-bottom: 30px;
     color: #111;
@@ -299,11 +299,7 @@ In the earlier chapters you saw <em>what</em> grid-stride and tiling do, and we 
 </ol>
 
 <p>
-Pick them wrong and the chip sits half-idle, or your kernel refuses to launch because the shared memory doesn't fit. Pick them well and you get latency hiding, memory coalescing, and enough parallelism that the GPU's schedulers never run out of work.
-</p>
-
-<p>
-This chapter gives you a repeatable, hardware-first <strong>process</strong> for picking all three. By the end you'll have a step-by-step recipe you can run by hand, a cheat sheet for common GPUs, and an interactive calculator that does the arithmetic for you.
+Pick them wrong and the chip sits half-idle, or your kernel refuses to launch because the shared memory doesn't fit. Pick them well and you get latency hiding, memory coalescing, and enough parallelism that the GPU's schedulers never run out of work. This chapter gives you a repeatable, hardware-first <strong>process</strong> for picking all three.
 </p>
 
 <div class="toc">
@@ -1353,7 +1349,12 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 </script>
 
-<dev>
+<hr style="margin-top: 50px; border: none; border-top: 2px solid #333;"/>
+<p style="text-align: center; font-style: italic; color: #666; margin-top: 20px;">
+End of Chapter — Designing Launch Dimensions
+</p>
+
+<div>
  <a href="index.html" style="color:#0066cc">&larr; CUDA chapter index</a>
 </div>
 <div id="ai-disclaimer-banner" style="margin:60px auto 40px;padding-top:20px;border-top:1px solid #ddd;max-width:880px;font-family:'Helvetica Neue',Arial,sans-serif;font-size:10.5pt;color:#555;line-height:1.6">
