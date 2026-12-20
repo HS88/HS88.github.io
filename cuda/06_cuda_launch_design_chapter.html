@@ -276,6 +276,38 @@
   .launch-line .kw { color: #80c8ff; }
   .launch-line .num { color: #ffd580; }
   .launch-line .cmt { color: #90a0b0; font-style: italic; }
+  /* ===== Side-by-side worked example grid ===== */
+  .worked-examples {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px 22px;
+    margin: 25px 0;
+    align-items: start;
+  }
+  .wx-col-head {
+    padding: 8px 14px;
+    font-weight: bold;
+    font-family: 'Helvetica Neue', Arial, sans-serif;
+    font-size: 11.5pt;
+    border-radius: 4px;
+  }
+  .wx-col-head.gt200 {
+    background: #fef5e7;
+    color: #7a3d00;
+    border-left: 4px solid #d97706;
+  }
+  .wx-col-head.a100 {
+    background: #e8f4f8;
+    color: #0066cc;
+    border-left: 4px solid #0066cc;
+  }
+  .wx-step { padding: 2px 4px; }
+  .wx-step p { margin-bottom: 8px; }
+  .wx-step table { margin: 8px 0; font-size: 10pt; }
+  .wx-step pre { font-size: 9.5pt; padding: 10px 14px; margin: 8px 0; }
+  @media (max-width: 760px) {
+    .worked-examples { grid-template-columns: 1fr; }
+  }
   .page-break { page-break-before: always; }
 </style>
 </head>
@@ -311,12 +343,10 @@ Pick them wrong and the chip sits half-idle, or your kernel refuses to launch be
     <li>Step 2 &mdash; Pick TILE from the Shared Memory Budget</li>
     <li>Step 3 &mdash; Verify Occupancy (Who Wins the Tightest Limit?)</li>
     <li>Step 4 &mdash; Pick the Launch Grid</li>
-    <li>Interactive Design Calculator</li>
-    <li>Worked Example: GT200 for 4096&times;4096 Matmul</li>
-    <li>Worked Example: A100 for the Same</li>
+    <li>Worked Example: GT200 and A100 (4096&times;4096 Matmul)</li>
     <li>Cheat Sheet &mdash; Quick Picks for Common GPUs</li>
     <li>The Escape Hatch: <code>cudaOccupancyMaxPotentialBlockSize</code></li>
-    <li>Summary &mdash; The Recipe on One Page</li>
+    <li>Summary</li>
   </ol>
 </div>
 
@@ -324,18 +354,18 @@ Pick them wrong and the chip sits half-idle, or your kernel refuses to launch be
 <h2>1. The Mental Model: Four Limits, One Tightest Winner</h2>
 
 <p>
-Before any formulas, hold this picture in your head. Every block you launch is a tenant trying to move into a Streaming Multiprocessor (SM). The SM is the landlord. The landlord has four independent rules:
+Before any formulas, hold this picture in your head. Every block you launch is a tenant trying to move into a Streaming Multiprocessor (SM). The SM is the landlord, and <strong>all four of its rental limits are baked into the silicon</strong> &mdash; you don't choose these numbers, the chip does. You can query every one of them at runtime through <code>cudaGetDeviceProperties</code>:
 </p>
 
 <ol>
-  <li><strong>Block size</strong> itself cannot exceed the architecture's max threads per block (512 on GT200, 1024 on everything modern).</li>
-  <li><strong>Resident threads</strong> on an SM cannot exceed <code>maxThreadsPerSM</code> (= blocksPerSM &times; threadsPerBlock).</li>
-  <li><strong>Resident shared memory</strong> on an SM cannot exceed <code>sharedMemPerSM</code> (= blocksPerSM &times; sharedMemPerBlock).</li>
-  <li><strong>Number of resident blocks</strong> cannot exceed the architectural cap (8 on GT200, 16&ndash;32 on modern).</li>
+  <li><strong>Max threads per block</strong> &mdash; hardware constant <code>maxThreadsPerBlock</code>. Your block size must fit under it. 512 on GT200, 1024 on everything Fermi and newer.</li>
+  <li><strong>Max resident threads per SM</strong> &mdash; hardware constant <code>maxThreadsPerMultiProcessor</code>. Summed across every block living on one SM, threads can't exceed it. 1024 on GT200, 2048 on Fermi&ndash;Hopper.</li>
+  <li><strong>Shared memory per SM</strong> &mdash; hardware constant <code>sharedMemPerMultiprocessor</code> (bytes of on-chip scratchpad). The sum of each resident block's shared allocation must fit. 16 KB on GT200, up to 228 KB on Hopper.</li>
+  <li><strong>Max resident blocks per SM</strong> &mdash; hardware constant <code>maxBlocksPerMultiProcessor</code>. Even if the other three budgets are generous, the SM refuses more than this many concurrent blocks. 8 on GT200, 16&ndash;32 on modern.</li>
 </ol>
 
 <p>
-There is a fifth limit &mdash; <strong>registers per SM</strong> &mdash; but we'll defer it to Step 3, because the compiler reports register usage and you usually don't choose it directly.
+A fifth hardware limit &mdash; <strong>registers per SM</strong> (<code>regsPerMultiprocessor</code>) &mdash; follows the same "can't exceed" pattern, but we defer it to Step 3 because the compiler reports register usage per thread and you usually don't choose that number directly.
 </p>
 
 <div class="key-concept">
@@ -349,12 +379,12 @@ There is a fifth limit &mdash; <strong>registers per SM</strong> &mdash; but we'
 </div>
 
 <div class="diagram">
-  <svg width="700" height="260" viewBox="0 0 700 260">
-    <text x="350" y="22" text-anchor="middle" font-size="14" font-weight="bold" fill="#333">Four Limits Competing to be Tightest (GT200, TILE=16, 24 regs/thread)</text>
+  <svg width="700" height="285" viewBox="0 0 700 285">
+    <text x="350" y="22" text-anchor="middle" font-size="14" font-weight="bold" fill="#333">Four Hardware Limits Competing to be Tightest (GT200, TILE=16, 24 regs/thread)</text>
 
     <!-- SM box -->
     <rect x="30" y="40" width="640" height="195" rx="8" fill="#f0f7ff" stroke="#3366aa" stroke-width="2"/>
-    <text x="50" y="62" font-size="12" font-weight="bold" fill="#3366aa">One Streaming Multiprocessor (SM) &mdash; max = 8 blocks / 1024 threads</text>
+    <text x="50" y="62" font-size="12" font-weight="bold" fill="#3366aa">One Streaming Multiprocessor (SM) &mdash; hardware caps: 8 blocks / 1024 threads max</text>
 
     <!-- bar scale: axis max = 8, bar width = 380 * value / 8, origin x=280 -->
 
@@ -382,12 +412,17 @@ There is a fifth limit &mdash; <strong>registers per SM</strong> &mdash; but we'
       <text x="50" y="213" fill="#777" font-size="9">regsPerSM / (regsPerThread &times; tpb)</text>
       <rect x="280" y="195" width="95" height="18" fill="#f8bbd0" stroke="#ad1457"/>
       <text x="380" y="208" fill="#880e4f" font-weight="bold">2</text>
-
-      <!-- Winner arrow -->
-      <text x="400" y="228" fill="#c62828" font-weight="bold" font-size="10">&larr; tightest limit = 2 resident blocks &rArr; occupancy = 2&times;256/1024 = 50%</text>
     </g>
+
+    <!-- Winner callout: two concise lines, centered below the SM box -->
+    <text x="350" y="255" text-anchor="middle" font-family="'Courier New', monospace" font-size="11" font-weight="bold" fill="#c62828">
+      &uarr; tightest limit = 2 resident blocks
+    </text>
+    <text x="350" y="272" text-anchor="middle" font-family="'Courier New', monospace" font-size="11" font-weight="bold" fill="#c62828">
+      &rArr; occupancy = 2 &times; 256 / 1024 = 50%
+    </text>
   </svg>
-  <div class="diagram-caption">Figure 1.1 &mdash; four independent limits on blocks per SM for the stated scenario. The architectural cap (8) and shared-memory limit (8) are both generous; the thread limit allows 4; but the register budget only fits 2 blocks. The smallest wins, so the register limit is binding and you get 50% occupancy &mdash; half of what the chip could support if the kernel used fewer registers per thread.</div>
+  <div class="diagram-caption">Figure 1.1 &mdash; four independent <em>hardware</em> limits on blocks per SM for the stated scenario. The architectural cap (8) and shared-memory limit (8) are both generous; the thread limit allows 4; the register budget only fits 2 blocks. The smallest wins, so the register limit is binding and you get 50% occupancy &mdash; half of what the chip could support if the kernel used fewer registers per thread.</div>
 </div>
 
 <!-- ================================================================== -->
@@ -624,26 +659,8 @@ For TILE=16 on an A100: 108 &times; 8 = <strong>864 blocks</strong> can run simu
 <h3>6.1 Launched &ne; Resident: the Scheduler Does the Queueing</h3>
 
 <p>
-Before we continue, a point that trips up almost every CUDA learner: <strong>the grid size you pass to <code>&lt;&lt;&lt;grid, block&gt;&gt;&gt;</code> is not the same as what runs on the chip at once.</strong> The hardware limit (<code>concurrentBlocks</code>) only bounds how many blocks are <em>resident</em> on the SMs at any instant. The grid size is just a logical queue of work &mdash; the scheduler drains it in waves.
+Before we continue, a point that trips up almost every CUDA learner: <strong>the grid size you pass to <code>&lt;&lt;&lt;grid, block&gt;&gt;&gt;</code> is not the same as what runs on the chip at once.</strong> The hardware limit (<code>concurrentBlocks</code>) only bounds how many blocks are <em>resident</em> on the SMs at any instant. The grid size is just a logical queue of work &mdash; the scheduler drains it in waves, and you can launch up to ~2 billion blocks (the <code>gridDim.x</code> cap of 2<sup>31</sup>&minus;1) if you want.
 </p>
-
-<table>
-  <thead>
-    <tr><th>Concept</th><th>What bounds it</th><th>Typical value</th></tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td><strong>Resident blocks</strong><br>(executing on SMs right now)</td>
-      <td>the four limits from Step 3</td>
-      <td>e.g. 864 on A100</td>
-    </tr>
-    <tr>
-      <td><strong>Launched blocks</strong><br>(what you put in <code>gridDim</code>)</td>
-      <td>~2 billion (gridDim.x max = 2<sup>31</sup>&minus;1)</td>
-      <td>anything you want</td>
-    </tr>
-  </tbody>
-</table>
 
 <p>
 So when the recipe says "launch 2&ndash;4&times; concurrentBlocks," that is <em>not</em> a limit violation. You are telling the scheduler: "here are twice as many blocks as the chip can hold &mdash; serve them in two waves." The first wave fills the SMs; as blocks finish, the scheduler backfills from wave two until the queue is empty.
@@ -689,14 +706,14 @@ So when the recipe says "launch 2&ndash;4&times; concurrentBlocks," that is <em>
   <div class="diagram-caption">Figure 6.1 &mdash; launching 1728 blocks on an A100 that holds 864 resident is perfectly legal. The scheduler runs them in two back-to-back waves. You can launch 65,536 blocks (76 waves) just as safely &mdash; the hardware limit is on resident, not launched.</div>
 </div>
 
-<h3>6.2 So Why 2&ndash;4&times;? Why Not Exactly 1&times;? Why Not 100&times;?</h3>
+<h3>6.2 Finding the Sweet Spot &mdash; Between Tail and Amortization</h3>
 
 <p>
-Given that any grid size is legal, the real question is: what size makes the kernel fastest? Three forces are in tension.
+Two failure modes bracket the useful range. Launch too few blocks and the chip's tail idles. Launch too many and you lose the amortization that grid-stride buys you. 2&ndash;4&times; concurrent sits between them.
 </p>
 
 <p>
-<strong>Why not exactly 1&times; concurrent?</strong> Because blocks don't all finish at the same time. Some output tiles sit near the matrix edge and do less work (padded zeros); some SMs run faster than others due to cache warmth; some blocks stall on memory for longer than their neighbors. If the grid is exactly one wave, a few slow blocks at the "tail" leave most SMs idle while the chip waits for them to finish.
+<strong>Too few &mdash; the tail effect.</strong> Blocks don't all finish at the same time. Some output tiles sit near the matrix edge and do less work (padded zeros); some SMs run faster than others due to cache warmth; some blocks stall on memory longer than their neighbors. If the grid is exactly one wave, a few slow blocks at the tail leave most SMs idle while the chip waits for them to finish.
 </p>
 
 <div class="diagram">
@@ -729,96 +746,223 @@ Given that any grid size is legal, the real question is: what size makes the ker
 </div>
 
 <p>
-<strong>Why not 100&times; concurrent?</strong> Because with that many small blocks, each block does only one output tile and you lose the amortization that grid-stride buys you. Compare:
+<strong>Too many &mdash; no amortization.</strong> Each block has non-trivial fixed cost: register allocation, shared-memory initialization, the final <code>__syncthreads()</code> + stores + cleanup. With grid-stride, that cost is amortized over many output tiles. At 100&times; concurrent each block does only one tile, so the fixed cost dominates. At 2&ndash;4&times;, you get both benefits: the scheduler always has backfill to hide tail imbalance, <em>and</em> each block still does enough work for amortization to matter.
 </p>
 
-<table>
-  <thead>
-    <tr><th>Launch size</th><th>Blocks each SM processes</th><th>Work per block</th><th>Trade-off</th></tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td class="num">1&times; concurrent (864 on A100)</td>
-      <td class="num">1</td>
-      <td class="num">big (many tiles via stride)</td>
-      <td>tail idle; chip under-utilized</td>
-    </tr>
-    <tr style="background:#fff3c4;font-weight:bold">
-      <td class="num">2&ndash;4&times; concurrent (1728&ndash;3456)</td>
-      <td class="num">2&ndash;4</td>
-      <td class="num">medium</td>
-      <td>backfill always ready, overhead amortized</td>
-    </tr>
-    <tr>
-      <td class="num">10&times; concurrent</td>
-      <td class="num">10</td>
-      <td class="num">small</td>
-      <td>diminishing returns</td>
-    </tr>
-    <tr>
-      <td class="num">= outputTiles (76&times; for 4K matmul)</td>
-      <td class="num">~76</td>
-      <td class="num">one tile each</td>
-      <td>startup/teardown cost paid 76&times; more often</td>
-    </tr>
-  </tbody>
-</table>
-
 <p>
-Each block has non-trivial fixed cost: register allocation, shared-memory initialization, the final <code>__syncthreads()</code> + stores + cleanup. With grid-stride, that cost is amortized over many output tiles. At 2&ndash;4&times; concurrent, you get both benefits: the scheduler always has backfill to hide tail imbalance, <em>and</em> each block still does enough work for amortization to matter.
-</p>
-
-<div class="key-concept">
-  <div class="key-concept-title">The core insight</div>
-  The hardware limit bounds what's <strong>resident</strong>. The launch count bounds how much work you <strong>queue</strong>. Grid-stride lets you decouple the two, so each block does a meaningful slab of work instead of one tiny tile.
-</div>
-
-<h3>6.3 Back to the Decision Rule</h3>
-
-<p>
-Now compare to how many output tiles your problem has. For an M&times;N output matrix:
+You now know 2&ndash;4&times; is the sweet spot when the problem is big. But what if it isn't? Compare your output-tile count to <code>concurrentBlocks</code>. For an M&times;N output matrix:
 </p>
 
 <pre>outputTiles = ceil(M / TILE) &times; ceil(N / TILE)</pre>
 
-<p>Three cases decide the grid:</p>
+<p>Three cases cover the full grid-size decision:</p>
 
-<table>
-  <thead>
-    <tr><th>Case</th><th>Grid to launch</th><th>Why</th></tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td><code>outputTiles &le; concurrentBlocks</code></td>
-      <td>launch <code>outputTiles</code> blocks</td>
-      <td>problem is tiny; no grid-stride needed</td>
-    </tr>
-    <tr>
-      <td><code>outputTiles</code> up to ~8&times; concurrent</td>
-      <td>launch <code>outputTiles</code> blocks</td>
-      <td>chip chews through in a few waves; stride loop not necessary</td>
-    </tr>
-    <tr>
-      <td><code>outputTiles &gt;&gt; concurrentBlocks</code></td>
-      <td>launch <strong>2&ndash;4&times; concurrentBlocks</strong>, use grid-stride</td>
-      <td>decouple grid size from data size; let each block iterate</td>
-    </tr>
-  </tbody>
-</table>
+<ul>
+  <li><code>outputTiles &le; concurrentBlocks</code> &mdash; launch <code>outputTiles</code> blocks directly. Tiny problem; no grid-stride needed.</li>
+  <li><code>outputTiles</code> up to ~8&times; <code>concurrentBlocks</code> &mdash; still launch <code>outputTiles</code> blocks. The chip chews through them in a few waves; the stride loop isn't necessary.</li>
+  <li><code>outputTiles &gt;&gt; concurrentBlocks</code> &mdash; launch <strong>2&ndash;4&times; <code>concurrentBlocks</code></strong> and use grid-stride. Decouple grid size from data size; let each block iterate.</li>
+</ul>
 
 <div class="analogy">
-  <div class="analogy-title">Analogy: hiring for a shift</div>
+  <div class="analogy-title">The core insight &mdash; hiring for a shift</div>
+  <p><strong>Hardware bounds what's resident. The launch count bounds how much work you queue. Grid-stride decouples the two.</strong></p>
   If you have 100 tasks and 10 workers, you don't hire 100 temps. You hire ~20 (so each handles 5 tasks with some overlap for breaks) and let them loop through the queue. Launching too few blocks starves the chip; launching exactly as many as you have tasks works until the number of tasks explodes. Grid-stride lets you decouple "how many workers" from "how many tasks."
 </div>
 
-<p class="page-break"></p>
 
 <!-- ================================================================== -->
-<h2>7. Interactive Design Calculator</h2>
+<h2>7. Worked Example: GT200 and A100 (4096&times;4096 Matmul)</h2>
 
 <p>
-Here's where the recipe becomes concrete. Pick a GPU and a problem size below. The calculator runs all four limit checks, finds the tightest, computes occupancy, and tells you exactly what <code>dim3 grid</code> and <code>dim3 block</code> to launch with.
+Let's walk the process by hand on two very different chips side by side &mdash; a historical constrained GPU and a modern one &mdash; and watch how the same four-step recipe lands on each.
 </p>
+
+<div class="worked-examples">
+  <!-- column headers -->
+  <div class="wx-col-head gt200">GT200 (Tesla, 2008) &mdash; tight budget</div>
+  <div class="wx-col-head a100">A100 (Ampere, 2020) &mdash; roomy budget</div>
+
+  <!-- Step 0 -->
+  <div class="wx-step">
+    <p><strong>Step 0 &mdash; hardware:</strong> 30 SMs, maxTPB=512, maxTPSM=1024, maxBPSM=8, shared=16 KB.</p>
+  </div>
+  <div class="wx-step">
+    <p><strong>Step 0 &mdash; hardware:</strong> 108 SMs, maxTPB=1024, maxTPSM=2048, maxBPSM=32, shared=164 KB.</p>
+  </div>
+
+  <!-- Step 1 -->
+  <div class="wx-step">
+    <p><strong>Step 1 &mdash; block size:</strong> try TILE=16 &rArr; 256 threads/block. That's under GT200's 512 ceiling. Good.</p>
+  </div>
+  <div class="wx-step">
+    <p><strong>Step 1 &mdash; block size:</strong> try TILE=16 &rArr; 256 threads/block.</p>
+  </div>
+
+  <!-- Step 2 -->
+  <div class="wx-step">
+    <p><strong>Step 2 &mdash; shared memory:</strong> 2 tiles &times; 16&sup2; &times; 4 B = 2 KB/block.</p>
+  </div>
+  <div class="wx-step">
+    <p><strong>Step 2 &mdash; shared memory:</strong> 2 &times; 256 &times; 4 = 2 KB/block.</p>
+  </div>
+
+  <!-- Step 3 -->
+  <div class="wx-step">
+    <p><strong>Step 3 &mdash; four limits</strong> (assume a lean tiled kernel at ~16 regs/thread):</p>
+    <table>
+      <thead><tr><th>Limit</th><th>Value</th></tr></thead>
+      <tbody>
+        <tr><td>architectural cap</td><td class="num">8</td></tr>
+        <tr><td>threads: 1024/256</td><td class="num">4</td></tr>
+        <tr><td>shared: 16KB/2KB</td><td class="num">8</td></tr>
+        <tr><td>regs: 16384/(16&times;256)</td><td class="num">4</td></tr>
+        <tr style="background:#fff3c4;font-weight:bold"><td>&larr; tightest</td><td class="num">4</td></tr>
+      </tbody>
+    </table>
+    <p>Occupancy = 4 &times; 256 / 1024 = <strong>100%</strong>. Excellent &mdash; thread and register limits both pin us at 4 blocks per SM.</p>
+  </div>
+  <div class="wx-step">
+    <p><strong>Step 3 &mdash; four limits</strong> (assume a lean tiled kernel at ~32 regs/thread):</p>
+    <table>
+      <thead><tr><th>Limit</th><th>Value</th></tr></thead>
+      <tbody>
+        <tr><td>architectural cap</td><td class="num">32</td></tr>
+        <tr><td>threads: 2048/256</td><td class="num">8</td></tr>
+        <tr><td>shared: 164KB/2KB</td><td class="num">82</td></tr>
+        <tr><td>regs: 65536/(32&times;256)</td><td class="num">8</td></tr>
+        <tr style="background:#fff3c4;font-weight:bold"><td>&larr; tightest</td><td class="num">8</td></tr>
+      </tbody>
+    </table>
+    <p>Occupancy = 8 &times; 256 / 2048 = <strong>100%</strong>. Thread and register limits tie at 8. A100 has 108 SMs vs. GT200's 30, so the same per-block picture multiplies to much more throughput.</p>
+  </div>
+
+  <!-- Step 4 -->
+  <div class="wx-step">
+    <p><strong>Step 4 &mdash; launch grid:</strong></p>
+    <ul>
+      <li>Concurrent on chip = 30 &times; 4 = 120 blocks</li>
+      <li>Output tiles = (4096/16)&sup2; = 256&sup2; = <strong>65,536 tiles</strong></li>
+      <li>Ratio = 65,536 / 120 = 546&times; oversubscription &rArr; use grid-stride</li>
+      <li>Launch ~2&times; concurrent = <strong>240 blocks</strong>, arranged as e.g. dim3(16, 15)</li>
+      <li>Each block handles ~273 output tiles via the grid-stride loop</li>
+    </ul>
+<pre>dim3 block(16, 16);          // 256 threads, TILE&times;TILE
+dim3 grid(16, 15);           // 240 blocks ~= 2 &times; concurrent
+matMulTiledStrided&lt;&lt;&lt;grid, block&gt;&gt;&gt;(A, B, C, 4096, 4096, 4096);</pre>
+  </div>
+  <div class="wx-step">
+    <p><strong>Step 4 &mdash; launch grid:</strong></p>
+    <ul>
+      <li>Concurrent on chip = 108 &times; 8 = 864 blocks</li>
+      <li>Output tiles = 65,536</li>
+      <li>Ratio = 65,536 / 864 = 76&times; &rArr; use grid-stride</li>
+      <li>Launch ~2&times; concurrent &asymp; <strong>1,728 blocks</strong>, arranged dim3(48, 36)</li>
+      <li>Each block handles ~38 output tiles via grid-stride</li>
+    </ul>
+<pre>dim3 block(16, 16);
+dim3 grid(48, 36);           // 1728 blocks ~= 2 &times; concurrent
+matMulTiledStrided&lt;&lt;&lt;grid, block&gt;&gt;&gt;(A, B, C, 4096, 4096, 4096);</pre>
+  </div>
+</div>
+
+<div class="note-box">
+  <div class="note-box-title">Same kernel, two GPUs, only the grid changes</div>
+  Notice: the kernel code is <em>identical</em>. The block shape is <em>identical</em>. The only thing that changes is the grid size, driven by hardware capacity. That's the idea behind the grid-stride pattern &mdash; you tune the grid to the chip, not to the data.
+</div>
+
+<!-- ================================================================== -->
+<h2>8. Cheat Sheet &mdash; Quick Picks for Common GPUs</h2>
+
+<p>
+If you want a reasonable starting point without running the calculator, here's what to grab off the shelf for float32 matmul:
+</p>
+
+<table>
+  <thead>
+    <tr><th>GPU family</th><th>TILE</th><th>threads/block</th><th>blocks/SM</th><th>Launch (huge matmul)</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>GT200 / Fermi</td><td class="num">16</td><td class="num">256</td><td class="num">4</td><td><code>numSMs &times; 8</code></td></tr>
+    <tr><td>Kepler / Maxwell</td><td class="num">16</td><td class="num">256</td><td class="num">8</td><td><code>numSMs &times; 16</code></td></tr>
+    <tr><td>Pascal / Volta</td><td class="num">16 or 32</td><td class="num">256 or 1024</td><td class="num">8 or 2</td><td><code>numSMs &times; 16</code></td></tr>
+    <tr><td>Turing / Ampere</td><td class="num">16 or 32</td><td class="num">256 or 1024</td><td class="num">8 or 2</td><td><code>numSMs &times; 16</code></td></tr>
+    <tr><td>Ada / Hopper</td><td class="num">32 (or 64 half)</td><td class="num">1024</td><td class="num">2</td><td><code>numSMs &times; 4</code></td></tr>
+  </tbody>
+</table>
+
+<p>
+For element-wise 1D kernels, forget tiles and shared memory. Just use <strong>256 threads per block</strong> and launch <code>numSMs &times; (2048/256) &times; 2</code> blocks with grid-stride. On A100 that's 108 &times; 8 &times; 2 = 1728 blocks regardless of input size.
+</p>
+
+<!-- ================================================================== -->
+<h2>9. The Escape Hatch: <code>cudaOccupancyMaxPotentialBlockSize</code></h2>
+
+<p>
+When you don't want to work through the four limits by hand, CUDA has an API that does it for you. Given your kernel's compiled register and shared-memory usage, it picks a block size that maximizes occupancy:
+</p>
+
+<pre>int minGridSize;      // smallest grid for full occupancy
+int bestBlockSize;    // ideal threads per block for this kernel
+cudaOccupancyMaxPotentialBlockSize(
+    &amp;minGridSize,
+    &amp;bestBlockSize,
+    matMulTiledStrided,     // your kernel function pointer
+    0,                      // dynamic shared mem per block (0 if static)
+    0);                     // block size limit (0 = no limit)
+
+// Now launch:
+myKernel&lt;&lt;&lt;minGridSize, bestBlockSize&gt;&gt;&gt;(...);</pre>
+
+<p>
+This is useful for templated or generic kernels where you don't know the exact register usage until compile time. For kernels with a natural shape (like matmul tiles), stick with the hand-computed approach so you keep control of <code>TILE</code>.
+</p>
+
+<p>Then, for either path, <strong>profile with Nsight Compute</strong>. The theoretical process above gets you 80% of the way; the profiler shows the remaining 20% (bank conflicts, un-coalesced loads, stall reasons).</p>
+
+<!-- ================================================================== -->
+<h2>10. Summary</h2>
+
+<div class="key-concept">
+  <div class="key-concept-title">The complete design process</div>
+
+<pre style="background:#fff;border:none;padding:0;margin:8px 0">
+Step 0:  Query cudaGetDeviceProperties, write down 5 limits
+         (numSMs, maxTPB, maxTPSM, maxBPSM, sharedPerSM)
+
+Step 1:  threadsPerBlock = TILE &times; TILE
+         - start TILE = 16   (gives 256 threads)
+         - must be &le; maxTPB, must be multiple of 32
+
+Step 2:  sharedPerBlock = 2 &times; TILE&sup2; &times; bytesPerElement
+         - verify TILE&sup2; &le; sharedPerSM / (8 &times; desiredBlocksPerSM)
+
+Step 3:  blocksPerSM = min of:
+            maxBPSM
+            maxTPSM / threadsPerBlock
+            sharedPerSM / sharedPerBlock
+            regsPerSM / (regsPerThread &times; threadsPerBlock)
+         occupancy = blocksPerSM &times; threadsPerBlock / maxTPSM
+         target occupancy &ge; 50%, preferably &ge; 75%
+
+Step 4:  concurrentBlocks = numSMs &times; blocksPerSM
+         if outputTiles &gt;&gt; concurrentBlocks:
+             launch 2-4 &times; concurrentBlocks  (use grid-stride)
+         else:
+             launch outputTiles blocks directly
+</pre>
+</div>
+
+<div class="anchor-box">
+  <strong>Remember:</strong><br>
+  Hardware picks the budget. You pick the tile. The compiler picks the registers. The runtime picks the schedule.<br>
+  Your job is to make the four limits balance, so no resource &mdash; threads, warps, shared memory, registers &mdash; is the bottleneck alone.
+</div>
+
+<p>
+And here is the recipe above, mechanized. Pick a GPU and problem size below; the calculator runs all four limit checks, finds the tightest, computes occupancy, and tells you exactly what <code>dim3 grid</code> and <code>dim3 block</code> to launch with.
+</p>
+
+<p class="page-break"></p>
 
 <div class="calculator">
   <h3>Launch Dimension Calculator</h3>
@@ -957,185 +1101,8 @@ Here's where the recipe becomes concrete. Pick a GPU and a problem size below. T
   </div>
 </div>
 
-<!-- ================================================================== -->
-<h2>8. Worked Example: GT200 for 4096&times;4096 Matmul</h2>
-
 <p>
-Let's walk the process by hand for a historical GPU, where the constraints bite hard.
-</p>
-
-<p><strong>Step 0 &mdash; hardware:</strong> 30 SMs, maxTPB=512, maxTPSM=1024, maxBPSM=8, shared=16 KB.</p>
-
-<p><strong>Step 1 &mdash; block size:</strong> try TILE=16 &rArr; 256 threads/block. That's under GT200's 512 ceiling. Good.</p>
-
-<p><strong>Step 2 &mdash; shared memory:</strong> 2 tiles &times; 16&sup2; &times; 4 B = 2 KB/block.</p>
-
-<p><strong>Step 3 &mdash; four limits</strong> (assume a lean tiled kernel at ~16 regs/thread):</p>
-
-<table>
-  <thead><tr><th>Limit</th><th>Value</th></tr></thead>
-  <tbody>
-    <tr><td>architectural cap</td><td class="num">8</td></tr>
-    <tr><td>threads: 1024/256</td><td class="num">4</td></tr>
-    <tr><td>shared: 16KB/2KB</td><td class="num">8</td></tr>
-    <tr><td>regs: 16384/(16&times;256)</td><td class="num">4</td></tr>
-    <tr style="background:#fff3c4;font-weight:bold"><td>&larr; tightest</td><td class="num">4</td></tr>
-  </tbody>
-</table>
-
-<p>
-Occupancy = 4 &times; 256 / 1024 = <strong>100%</strong>. Excellent &mdash; thread and register limits both pin us at 4 blocks per SM.
-</p>
-
-<p><strong>Step 4 &mdash; launch grid:</strong></p>
-
-<ul>
-  <li>Concurrent on chip = 30 &times; 4 = 120 blocks</li>
-  <li>Output tiles = (4096/16)&sup2; = 256&sup2; = <strong>65,536 tiles</strong></li>
-  <li>Ratio = 65,536 / 120 = 546&times; oversubscription &rArr; use grid-stride</li>
-  <li>Launch ~2&times; concurrent = <strong>240 blocks</strong>, arranged as e.g. dim3(16, 15)</li>
-  <li>Each block handles ~273 output tiles via the grid-stride loop</li>
-</ul>
-
-<pre>dim3 block(16, 16);          // 256 threads, TILE&times;TILE
-dim3 grid(16, 15);           // 240 blocks ~= 2 &times; concurrent
-matMulTiledStrided&lt;&lt;&lt;grid, block&gt;&gt;&gt;(A, B, C, 4096, 4096, 4096);</pre>
-
-<!-- ================================================================== -->
-<h2>9. Worked Example: A100 for the Same</h2>
-
-<p><strong>Step 0 &mdash; hardware:</strong> 108 SMs, maxTPB=1024, maxTPSM=2048, maxBPSM=32, shared=164 KB.</p>
-
-<p><strong>Step 1 &mdash; block size:</strong> try TILE=16 &rArr; 256 threads/block.</p>
-
-<p><strong>Step 2 &mdash; shared memory:</strong> 2 &times; 256 &times; 4 = 2 KB/block.</p>
-
-<p><strong>Step 3 &mdash; four limits</strong> (assume a lean tiled kernel at ~32 regs/thread):</p>
-
-<table>
-  <thead><tr><th>Limit</th><th>Value</th></tr></thead>
-  <tbody>
-    <tr><td>architectural cap</td><td class="num">32</td></tr>
-    <tr><td>threads: 2048/256</td><td class="num">8</td></tr>
-    <tr><td>shared: 164KB/2KB</td><td class="num">82</td></tr>
-    <tr><td>regs: 65536/(32&times;256)</td><td class="num">8</td></tr>
-    <tr style="background:#fff3c4;font-weight:bold"><td>&larr; tightest</td><td class="num">8</td></tr>
-  </tbody>
-</table>
-
-<p>
-Occupancy = 8 &times; 256 / 2048 = <strong>100%</strong>. Thread and register limits tie at 8. A100 has 108 SMs vs. GT200's 30, so the same per-block picture multiplies to much more throughput.
-</p>
-
-<p><strong>Step 4 &mdash; launch grid:</strong></p>
-
-<ul>
-  <li>Concurrent on chip = 108 &times; 8 = 864 blocks</li>
-  <li>Output tiles = 65,536</li>
-  <li>Ratio = 65,536 / 864 = 76&times; &rArr; use grid-stride</li>
-  <li>Launch ~2&times; concurrent &asymp; <strong>1,728 blocks</strong>, arranged dim3(48, 36)</li>
-  <li>Each block handles ~38 output tiles via grid-stride</li>
-</ul>
-
-<pre>dim3 block(16, 16);
-dim3 grid(48, 36);           // 1728 blocks ~= 2 &times; concurrent
-matMulTiledStrided&lt;&lt;&lt;grid, block&gt;&gt;&gt;(A, B, C, 4096, 4096, 4096);</pre>
-
-<div class="note-box">
-  <div class="note-box-title">Same kernel, two GPUs, only the grid changes</div>
-  Notice: the kernel code is <em>identical</em>. The block shape is <em>identical</em>. The only thing that changes is the grid size, driven by hardware capacity. That's the idea behind the grid-stride pattern &mdash; you tune the grid to the chip, not to the data.
-</div>
-
-<!-- ================================================================== -->
-<h2>10. Cheat Sheet &mdash; Quick Picks for Common GPUs</h2>
-
-<p>
-If you want a reasonable starting point without running the calculator, here's what to grab off the shelf for float32 matmul:
-</p>
-
-<table>
-  <thead>
-    <tr><th>GPU family</th><th>TILE</th><th>threads/block</th><th>blocks/SM</th><th>Launch (huge matmul)</th></tr>
-  </thead>
-  <tbody>
-    <tr><td>GT200 / Fermi</td><td class="num">16</td><td class="num">256</td><td class="num">4</td><td><code>numSMs &times; 8</code></td></tr>
-    <tr><td>Kepler / Maxwell</td><td class="num">16</td><td class="num">256</td><td class="num">8</td><td><code>numSMs &times; 16</code></td></tr>
-    <tr><td>Pascal / Volta</td><td class="num">16 or 32</td><td class="num">256 or 1024</td><td class="num">8 or 2</td><td><code>numSMs &times; 16</code></td></tr>
-    <tr><td>Turing / Ampere</td><td class="num">16 or 32</td><td class="num">256 or 1024</td><td class="num">8 or 2</td><td><code>numSMs &times; 16</code></td></tr>
-    <tr><td>Ada / Hopper</td><td class="num">32 (or 64 half)</td><td class="num">1024</td><td class="num">2</td><td><code>numSMs &times; 4</code></td></tr>
-  </tbody>
-</table>
-
-<p>
-For element-wise 1D kernels, forget tiles and shared memory. Just use <strong>256 threads per block</strong> and launch <code>numSMs &times; (2048/256) &times; 2</code> blocks with grid-stride. On A100 that's 108 &times; 8 &times; 2 = 1728 blocks regardless of input size.
-</p>
-
-<!-- ================================================================== -->
-<h2>11. The Escape Hatch: <code>cudaOccupancyMaxPotentialBlockSize</code></h2>
-
-<p>
-When you don't want to work through the four limits by hand, CUDA has an API that does it for you. Given your kernel's compiled register and shared-memory usage, it picks a block size that maximizes occupancy:
-</p>
-
-<pre>int minGridSize;      // smallest grid for full occupancy
-int bestBlockSize;    // ideal threads per block for this kernel
-cudaOccupancyMaxPotentialBlockSize(
-    &amp;minGridSize,
-    &amp;bestBlockSize,
-    matMulTiledStrided,     // your kernel function pointer
-    0,                      // dynamic shared mem per block (0 if static)
-    0);                     // block size limit (0 = no limit)
-
-// Now launch:
-myKernel&lt;&lt;&lt;minGridSize, bestBlockSize&gt;&gt;&gt;(...);</pre>
-
-<p>
-This is useful for templated or generic kernels where you don't know the exact register usage until compile time. For kernels with a natural shape (like matmul tiles), stick with the hand-computed approach so you keep control of <code>TILE</code>.
-</p>
-
-<p>Then, for either path, <strong>profile with Nsight Compute</strong>. The theoretical process above gets you 80% of the way; the profiler shows the remaining 20% (bank conflicts, un-coalesced loads, stall reasons).</p>
-
-<!-- ================================================================== -->
-<h2>12. Summary &mdash; The Recipe on One Page</h2>
-
-<div class="key-concept">
-  <div class="key-concept-title">The complete design process</div>
-
-<pre style="background:#fff;border:none;padding:0;margin:8px 0">
-Step 0:  Query cudaGetDeviceProperties, write down 5 limits
-         (numSMs, maxTPB, maxTPSM, maxBPSM, sharedPerSM)
-
-Step 1:  threadsPerBlock = TILE &times; TILE
-         - start TILE = 16   (gives 256 threads)
-         - must be &le; maxTPB, must be multiple of 32
-
-Step 2:  sharedPerBlock = 2 &times; TILE&sup2; &times; bytesPerElement
-         - verify TILE&sup2; &le; sharedPerSM / (8 &times; desiredBlocksPerSM)
-
-Step 3:  blocksPerSM = min of:
-            maxBPSM
-            maxTPSM / threadsPerBlock
-            sharedPerSM / sharedPerBlock
-            regsPerSM / (regsPerThread &times; threadsPerBlock)
-         occupancy = blocksPerSM &times; threadsPerBlock / maxTPSM
-         target occupancy &ge; 50%, preferably &ge; 75%
-
-Step 4:  concurrentBlocks = numSMs &times; blocksPerSM
-         if outputTiles &gt;&gt; concurrentBlocks:
-             launch 2-4 &times; concurrentBlocks  (use grid-stride)
-         else:
-             launch outputTiles blocks directly
-</pre>
-</div>
-
-<div class="anchor-box">
-  <strong>Remember:</strong><br>
-  Hardware picks the budget. You pick the tile. The compiler picks the registers. The runtime picks the schedule.<br>
-  Your job is to make the four limits balance, so no resource &mdash; threads, warps, shared memory, registers &mdash; is the bottleneck alone.
-</div>
-
-<p>
-With this chapter and the calculator above, you now have the full process. Next time you write a kernel, open the calculator, plug in your GPU and your problem, and launch with confidence.
+Next time you write a kernel, open this calculator, plug in your GPU and your problem, and launch with confidence.
 </p>
 
 <script>

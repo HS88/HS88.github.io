@@ -217,6 +217,17 @@
     text-decoration: none;
     color: #333;
   }
+  .toc ol ol {
+    padding-left: 25px;
+    margin-top: 4px;
+    list-style: none;
+    counter-reset: subtoc;
+  }
+  .toc ol ol li {
+    counter-increment: subtoc;
+    font-size: 11pt;
+    margin-bottom: 2px;
+  }
   .highlight-row {
     background: #ffffcc !important;
     font-weight: bold;
@@ -239,7 +250,7 @@ This chapter ties the previous two chapters together with a single end-to-end wo
 </p>
 
 <ol>
-  <li>Pin down the hardware we are writing for — the venerable NVIDIA <strong>GT200</strong> (Tesla architecture, 2008; the chip behind the GeForce GTX 280) — so that every launch parameter is grounded in real limits.</li>
+  <li>Pin down a small, concrete problem on the venerable NVIDIA <strong>GT200</strong> (Tesla, 2008; the chip behind the GeForce GTX 280) — a chip whose budget is tight enough that the block-level grid-stride loop isn't a style choice, it's unavoidable.</li>
   <li>Set up a <em>small, rectangular</em> matrix multiplication whose dimensions do <em>not</em> align neatly with the tile size, so that boundary edge cases are unavoidable.</li>
   <li>Walk, by hand, through a kernel that uses both a <strong>block-level grid-stride loop</strong> (outer) and a <strong>thread-level shared-memory tile</strong> (inner), computing one real output value step by step.</li>
 </ol>
@@ -247,35 +258,23 @@ This chapter ties the previous two chapters together with a single end-to-end wo
 <div class="toc">
   <h3>Contents of This Chapter</h3>
   <ol>
-    <li>Why GT200?</li>
-    <li>The GT200 Hardware Budget
-      <ol>
-        <li>The Spec Sheet</li>
-        <li>What the Limits Mean for a Kernel Launch</li>
-        <li>Why Grid-Stride Is Mandatory</li>
-      </ol>
-    </li>
+    <li>Setup &mdash; Problem and Launch Parameters</li>
     <li>The Small Problem We Will Solve
       <ol>
         <li>Dimensions and Values</li>
         <li>The Expected Answer (Computed by Hand)</li>
       </ol>
     </li>
-    <li>Choosing the Launch Configuration
-      <ol>
-        <li>Tile Size, Threads per Block, Blocks</li>
-        <li>The Resulting Tile Grid</li>
-      </ol>
-    </li>
     <li>The OUTER Loop: Block-Level Grid-Stride
       <ol>
+        <li>The Tile Grid</li>
         <li>Who Owns Which Output Tile</li>
         <li>Visualizing the Assignment</li>
       </ol>
     </li>
     <li>The INNER Loop: Shared-Memory Tiling at a Boundary
       <ol>
-        <li>Setting Up Tile (2, 3) — The Corner Case</li>
+        <li>Setting Up Tile (2, 3) &mdash; The Corner Case</li>
         <li>Phase 0: Load (with padding) and Partial Multiply</li>
         <li>Phase 1: Load Again and Accumulate</li>
         <li>Write-Back with Bounds Check</li>
@@ -284,8 +283,8 @@ This chapter ties the previous two chapters together with a single end-to-end wo
     <li>The Complete Kernel</li>
     <li>End-to-End Trace Tables
       <ol>
-        <li>A Clean Interior Tile — Tile (0, 0)</li>
-        <li>The Hardest Tile — Tile (2, 3)</li>
+        <li>A Clean Interior Tile &mdash; Tile (0, 0)</li>
+        <li>The Hardest Tile &mdash; Tile (2, 3)</li>
       </ol>
     </li>
     <li>Summary: Two Axes, One Kernel</li>
@@ -293,173 +292,37 @@ This chapter ties the previous two chapters together with a single end-to-end wo
 </div>
 
 <!-- ================================================================== -->
-<h2>1. Why GT200?</h2>
+<h2>1. Setup &mdash; Problem and Launch Parameters</h2>
 
 <p>
-Modern GPUs (Hopper, Ampere, Ada) have specs so generous that the grid-stride pattern often <em>looks</em> optional — you can simply launch one block per output tile and the hardware shrugs. On an older GPU like the GT200, the budget is tight enough that the combined pattern isn't a stylistic preference, it's an <em>engineering necessity</em>. Grounding the example on GT200 makes the "why" of every launch choice visible.
-</p>
-
-<!-- ================================================================== -->
-<h2>2. The GT200 Hardware Budget</h2>
-
-<h3>2.1 The Spec Sheet</h3>
-
-<table>
-  <tr><th>Resource</th><th>GT200 limit (CC 1.3)</th><th>Why it matters</th></tr>
-  <tr><td>Streaming Multiprocessors (SMs)</td><td><strong>30</strong></td><td>Each SM runs blocks independently. Want ≥ 30 live blocks to use them all.</td></tr>
-  <tr><td>Max threads per block</td><td><strong>512</strong></td><td>Hard ceiling on <code>blockDim.x × blockDim.y × blockDim.z</code>.</td></tr>
-  <tr><td>Max resident threads per SM</td><td><strong>1,024</strong></td><td>Occupancy cap. 1,024 = 32 warps of 32 threads.</td></tr>
-  <tr><td>Max resident blocks per SM</td><td><strong>8</strong></td><td>So blocks of 128 threads × 8 = 1,024 fits perfectly.</td></tr>
-  <tr><td>Warp size</td><td><strong>32</strong></td><td>Fundamental scheduling unit.</td></tr>
-  <tr><td>Shared memory per SM</td><td><strong>16 KB</strong></td><td>If each block uses 8 KB, only 2 blocks fit per SM.</td></tr>
-  <tr><td>Registers per SM (32-bit)</td><td><strong>16,384</strong></td><td>Divided among resident threads.</td></tr>
-  <tr><td>Max grid dim.x, grid dim.y</td><td><strong>65,535</strong></td><td>Grids bigger than this in any axis are impossible.</td></tr>
-  <tr><td>Max grid dim.z</td><td><strong>1</strong></td><td>No 3D grids in CC 1.x. (3D grids arrived in CC 2.0.)</td></tr>
-  <tr><td>Global memory</td><td><strong>1 GB</strong> (GTX 280)</td><td>Everything lives here unless you move it to shared.</td></tr>
-</table>
-
-<h3>2.2 What the Limits Mean for a Kernel Launch</h3>
-
-<p>
-Combine the limits and the picture tightens quickly:
-</p>
-
-<ul>
-  <li><strong>Maximum concurrent threads on the chip:</strong> 30 SMs × 1,024 threads/SM = <strong>30,720 threads</strong>. That's the total amount of real parallelism GT200 can field at any instant. A kernel that needs more "work units" than this must, by definition, serialize some work.</li>
-  <li><strong>Ideal threads per block:</strong> Multiples of 32 (one warp). Common sweet spots: 128, 256, or 512. For tiled matmul we usually pick 16×16 = 256 (a 16-wide warp alignment that keeps memory coalesced).</li>
-  <li><strong>Blocks per SM for max occupancy:</strong> 1,024 ÷ 256 = 4 blocks of 256 threads each. (The 8-blocks-per-SM ceiling kicks in for smaller blocks.)</li>
-  <li><strong>Target concurrent blocks on the chip:</strong> 30 SMs × 4 blocks/SM = <strong>120 blocks</strong>. This is the rough "sweet spot" launch size for a well-tuned matmul on GT200.</li>
-</ul>
-
-<div class="diagram">
-  <svg width="720" height="260" viewBox="0 0 720 260">
-    <text x="360" y="22" text-anchor="middle" font-size="14" font-weight="bold" fill="#333">GT200: The Chip in One Picture</text>
-
-    <!-- Chip outline -->
-    <rect x="30" y="40" width="660" height="200" fill="#f8f8f0" stroke="#666" stroke-width="2" rx="8"/>
-    <text x="45" y="60" font-size="11" font-weight="bold" fill="#333">GT200 / GeForce GTX 280 — compute capability 1.3</text>
-
-    <!-- 30 SMs shown as a 5×6 grid -->
-    <g font-size="7" text-anchor="middle">
-      <!-- Row 1 -->
-      <g fill="#e3f2fd" stroke="#1565c0" stroke-width="1">
-        <rect x="55" y="80" width="60" height="26" rx="3"/>
-        <rect x="120" y="80" width="60" height="26" rx="3"/>
-        <rect x="185" y="80" width="60" height="26" rx="3"/>
-        <rect x="250" y="80" width="60" height="26" rx="3"/>
-        <rect x="315" y="80" width="60" height="26" rx="3"/>
-        <rect x="380" y="80" width="60" height="26" rx="3"/>
-        <rect x="445" y="80" width="60" height="26" rx="3"/>
-        <rect x="510" y="80" width="60" height="26" rx="3"/>
-        <rect x="575" y="80" width="60" height="26" rx="3"/>
-      </g>
-      <text x="85" y="97" fill="#0d47a1">SM 0</text>
-      <text x="150" y="97" fill="#0d47a1">SM 1</text>
-      <text x="215" y="97" fill="#0d47a1">SM 2</text>
-      <text x="280" y="97" fill="#0d47a1">SM 3</text>
-      <text x="345" y="97" fill="#0d47a1">SM 4</text>
-      <text x="410" y="97" fill="#0d47a1">SM 5</text>
-      <text x="475" y="97" fill="#0d47a1">SM 6</text>
-      <text x="540" y="97" fill="#0d47a1">SM 7</text>
-      <text x="605" y="97" fill="#0d47a1">SM 8</text>
-
-      <!-- Row 2 -->
-      <g fill="#e3f2fd" stroke="#1565c0" stroke-width="1">
-        <rect x="55" y="110" width="60" height="26" rx="3"/>
-        <rect x="120" y="110" width="60" height="26" rx="3"/>
-        <rect x="185" y="110" width="60" height="26" rx="3"/>
-        <rect x="250" y="110" width="60" height="26" rx="3"/>
-        <rect x="315" y="110" width="60" height="26" rx="3"/>
-        <rect x="380" y="110" width="60" height="26" rx="3"/>
-        <rect x="445" y="110" width="60" height="26" rx="3"/>
-        <rect x="510" y="110" width="60" height="26" rx="3"/>
-        <rect x="575" y="110" width="60" height="26" rx="3"/>
-      </g>
-      <text x="85" y="127" fill="#0d47a1">SM 9</text>
-      <text x="150" y="127" fill="#0d47a1">SM 10</text>
-      <text x="215" y="127" fill="#0d47a1">SM 11</text>
-      <text x="280" y="127" fill="#0d47a1">SM 12</text>
-      <text x="345" y="127" fill="#0d47a1">SM 13</text>
-      <text x="410" y="127" fill="#0d47a1">SM 14</text>
-      <text x="475" y="127" fill="#0d47a1">SM 15</text>
-      <text x="540" y="127" fill="#0d47a1">SM 16</text>
-      <text x="605" y="127" fill="#0d47a1">SM 17</text>
-
-      <!-- Row 3 -->
-      <g fill="#e3f2fd" stroke="#1565c0" stroke-width="1">
-        <rect x="55" y="140" width="60" height="26" rx="3"/>
-        <rect x="120" y="140" width="60" height="26" rx="3"/>
-        <rect x="185" y="140" width="60" height="26" rx="3"/>
-        <rect x="250" y="140" width="60" height="26" rx="3"/>
-        <rect x="315" y="140" width="60" height="26" rx="3"/>
-        <rect x="380" y="140" width="60" height="26" rx="3"/>
-        <rect x="445" y="140" width="60" height="26" rx="3"/>
-        <rect x="510" y="140" width="60" height="26" rx="3"/>
-        <rect x="575" y="140" width="60" height="26" rx="3"/>
-      </g>
-      <text x="85" y="157" fill="#0d47a1">SM 18</text>
-      <text x="150" y="157" fill="#0d47a1">SM 19</text>
-      <text x="215" y="157" fill="#0d47a1">SM 20</text>
-      <text x="280" y="157" fill="#0d47a1">SM 21</text>
-      <text x="345" y="157" fill="#0d47a1">SM 22</text>
-      <text x="410" y="157" fill="#0d47a1">SM 23</text>
-      <text x="475" y="157" fill="#0d47a1">SM 24</text>
-      <text x="540" y="157" fill="#0d47a1">SM 25</text>
-      <text x="605" y="157" fill="#0d47a1">SM 26</text>
-
-      <!-- Last row: SM 27, 28, 29 -->
-      <g fill="#e3f2fd" stroke="#1565c0" stroke-width="1">
-        <rect x="185" y="170" width="60" height="26" rx="3"/>
-        <rect x="250" y="170" width="60" height="26" rx="3"/>
-        <rect x="315" y="170" width="60" height="26" rx="3"/>
-      </g>
-      <text x="215" y="187" fill="#0d47a1">SM 27</text>
-      <text x="280" y="187" fill="#0d47a1">SM 28</text>
-      <text x="345" y="187" fill="#0d47a1">SM 29</text>
-    </g>
-
-    <!-- Legend / stats -->
-    <g font-size="9" fill="#333">
-      <text x="45" y="218">Per-SM: 1,024 resident threads · 8 resident blocks · 16 KB shared · 16 K registers · 8 CUDA cores</text>
-      <text x="45" y="232" font-weight="bold" fill="#c62828">Chip total: 30 SMs × 1,024 threads = 30,720 concurrent threads. Sweet spot launch ≈ 120 blocks of 256 threads.</text>
-    </g>
-  </svg>
-  <div class="diagram-caption">Figure 2.1 — GT200 chip: 30 streaming multiprocessors. Each SM is its own small parallel processor. A kernel launch distributes blocks across these 30 SMs; anything beyond ~120 live blocks has to queue.</div>
-</div>
-
-<h3>2.3 Why Grid-Stride Is Mandatory</h3>
-
-<p>
-Consider a modest matrix multiplication, <em>C</em> = <em>A × B</em>, with <em>N</em> = 4,096 and tile size 16. The number of output tiles is (4,096 / 16)² = 256² = <strong>65,536 output tiles</strong>.
+We run the whole example on the NVIDIA <strong>GT200</strong> (Tesla, 2008). GT200's budget is tight &mdash; 16 KB shared memory per SM, 1024 resident threads per SM, 8 resident blocks per SM &mdash; tight enough that any realistic workload has far more output tiles than concurrent blocks. That forces the grid-stride outer loop to do real work, which is exactly the pattern we want to see in action.
 </p>
 
 <p>
-If we tried to launch one block per output tile — the "naïve one-block-per-tile" approach — we would need a <code>dim3</code> grid of 256 × 256 blocks. That fits under the 65,535 limit in each axis but it is deeply <em>wasteful</em>:
-</p>
-
-<ul>
-  <li>The GPU has physical room for only ~120 concurrent blocks.</li>
-  <li>The other 65,416 blocks sit queued, waiting for SMs to free up.</li>
-  <li>Each block carries small fixed scheduling overhead. 65,536 blocks of overhead vs. 120 blocks of overhead is three orders of magnitude of waste.</li>
-</ul>
-
-<p>
-The alternative is to launch the sweet-spot number of blocks (<strong>~120</strong>) and have each block iterate through <em>multiple</em> output tiles using a <strong>grid-stride loop at the block level</strong>. Each block does roughly 65,536 ÷ 120 ≈ <strong>546 output tiles</strong> during its lifetime. This is the combined pattern. Grid-stride at the block level handles the "too many output tiles" problem; shared-memory tiling inside each tile handles the "redundant global memory reads" problem.
+We take the launch parameters as <strong>given</strong>. The reasoning behind each choice &mdash; the four hardware limits, how to size threads-per-block, how to pick <code>TILE</code> from the shared-memory budget, how to size the grid &mdash; is the subject of <a href="06_cuda_launch_design_chapter.html">Chapter 06: Designing Launch Dimensions</a>. Here, we just run the kernel.
 </p>
 
 <div class="key-concept">
-  <div class="key-concept-title">The Combined Pattern on GT200</div>
-  <p>Launch ~120 blocks of 256 threads. Each block owns a 16 × 16 output tile at a time, and uses a <em>grid-stride loop</em> to advance to its next output tile after finishing the current one. Within each output tile, the 256 threads cooperate to load shared-memory tiles of A and B, step through the K dimension in phases, and accumulate the dot product. Two loops, two patterns, one kernel.</p>
+  <div class="key-concept-title">Launch parameters for this walk-through</div>
+  <ul>
+    <li><strong>Tile size</strong> <code>T = 2</code> &mdash; each shared-memory tile is 2 &times; 2 floats = 16 bytes. Two tiles (<code>As</code>, <code>Bs</code>) = 32 bytes of shared memory per block. Comically small, which makes every load easy to read.</li>
+    <li><strong>Threads per block</strong> <code>(T, T) = (2, 2) = 4 threads</code> &mdash; one thread per element of the output tile.</li>
+    <li><strong>Blocks</strong> <code>(2, 2) = 4 blocks</code> &mdash; deliberately fewer blocks than output tiles, so the outer grid-stride loop is forced to iterate.</li>
+  </ul>
 </div>
 
+<p>
+Why "fewer blocks than output tiles" matters: we will see in &sect;2 that the 5 &times; 7 output matrix splits into a 3 &times; 4 grid of tiles &mdash; 12 tiles total. With only 4 blocks launched, each block must own <em>multiple</em> output tiles. That's the block-level grid-stride loop of Section 3. On a real GT200 workload you'd pick <code>T = 16</code>, 256 threads per block, and ~120 blocks; the math scales directly from what we are about to trace.
+</p>
+
 <!-- ================================================================== -->
-<h2>3. The Small Problem We Will Solve</h2>
+<h2>2. The Small Problem We Will Solve</h2>
 
 <p>
 To make every memory movement traceable by hand, we scale the problem down by three orders of magnitude. The <em>pattern</em> is identical to the 4,096 × 4,096 case; the <em>numbers</em> are small enough to pencil out.
 </p>
 
-<h3>3.1 Dimensions and Values</h3>
+<h3>2.1 Dimensions and Values</h3>
 
 <ul>
   <li><strong>Matrix A</strong> is <em>M × K</em> = <strong>5 × 4</strong></li>
@@ -664,7 +527,7 @@ Why this exact shape?
   <div class="diagram-caption">Figure 3.1 — The concrete inputs we will trace. B is constructed so that every column of B is identical, which makes every column of C identical too. This isn't a limitation of the algorithm; it's a choice that makes hand-verification trivial — we only need to remember one number per row of C.</div>
 </div>
 
-<h3>3.2 The Expected Answer</h3>
+<h3>2.2 The Expected Answer</h3>
 
 <p>
 Because every column of <em>B</em> is identical (col 0 = col 1 = ... = col 6), every column of <em>C</em> is identical too. Row <em>r</em> of <em>C</em> always equals 1·<em>A</em>[<em>r</em>,0] + 2·<em>A</em>[<em>r</em>,1] + 3·<em>A</em>[<em>r</em>,2] + 4·<em>A</em>[<em>r</em>,3]. Plugging in:
@@ -684,26 +547,10 @@ So the hardest cell to compute — the corner cell <em>C</em>[4, 6] — equals <
 </p>
 
 <!-- ================================================================== -->
-<h2>4. Choosing the Launch Configuration</h2>
+<div class="page-break"></div>
+<h2>3. The OUTER Loop: Block-Level Grid-Stride</h2>
 
-<h3>4.1 Tile Size, Threads per Block, Blocks</h3>
-
-<p>
-For this pedagogical example we pick:
-</p>
-
-<ul>
-  <li><strong>Tile size T = 2</strong>, so each shared-memory tile is 2 × 2 floats = 16 bytes. Two such tiles (<code>As</code>, <code>Bs</code>) = 32 bytes of shared memory per block — comically small, which is the point.</li>
-  <li><strong>Threads per block = (T, T) = (2, 2) = 4 threads</strong>. One thread per element of the output tile.</li>
-  <li><strong>Blocks = (2, 2) = 4 blocks</strong>. Deliberately small so that we have fewer blocks than output tiles, forcing the block-level grid-stride loop to do work.</li>
-</ul>
-
-<p>
-In a real workload on GT200 you would pick T = 16, giving 256 threads per block, and launch ~120 blocks. The math scales directly from what we are about to trace.
-</p>
-
-<h3>4.2 The Resulting Tile Grid</h3>
-
+<h3>3.1 The Tile Grid</h3>
 <p>
 Output matrix C is 5 × 7. With T = 2, the number of row-tiles is <code>ceil(5/2) = 3</code> and the number of col-tiles is <code>ceil(7/2) = 4</code>. That gives us <strong>3 × 4 = 12 output tiles</strong>, some of which are partial because the dimensions aren't divisible by T.
 </p>
@@ -851,11 +698,7 @@ Output matrix C is 5 × 7. With T = 2, the number of row-tiles is <code>ceil(5/2
   <div class="diagram-caption">Figure 4.1 — The output matrix C decomposed into 12 tiles. Each colored tile is owned by one of the 4 launched blocks. Because 5 is not a multiple of 2 and 7 is not either, row-tile 2 and col-tile 3 are only partially inside C — the rest is padding.</div>
 </div>
 
-<!-- ================================================================== -->
-<div class="page-break"></div>
-<h2>5. The OUTER Loop: Block-Level Grid-Stride</h2>
-
-<h3>5.1 Who Owns Which Output Tile</h3>
+<h3>3.2 Who Owns Which Output Tile</h3>
 
 <p>
 With 4 blocks for 12 tiles, each block must take on multiple tiles. The block-level grid-stride loop assigns them like this: block (<code>bx</code>, <code>by</code>) starts at output tile (<code>by</code>, <code>bx</code>) and then jumps forward by <code>gridDim.y</code> row-tiles and <code>gridDim.x</code> col-tiles respectively, until it runs off the end.
@@ -883,7 +726,7 @@ Instantiating for <code>gridDim = (2, 2)</code>, <code>rowTiles = 3</code>, <cod
 Total: 4 + 4 + 2 + 2 = <strong>12 tiles</strong>. Every tile is covered exactly once. Notice how block (0, 1) and block (1, 1) only do 2 tiles each — because there are only 3 row-tiles, the inner loop stops after one iteration for <code>blockIdx.y == 1</code>. This asymmetry doesn't hurt correctness; it just means those two blocks finish a bit earlier.
 </p>
 
-<h3>5.2 Visualizing the Assignment</h3>
+<h3>3.3 Visualizing the Assignment</h3>
 
 <div class="diagram">
   <svg width="720" height="360" viewBox="0 0 720 360">
@@ -1000,13 +843,13 @@ Total: 4 + 4 + 2 + 2 = <strong>12 tiles</strong>. Every tile is covered exactly 
 
 <!-- ================================================================== -->
 <div class="page-break"></div>
-<h2>6. The INNER Loop: Shared-Memory Tiling at a Boundary</h2>
+<h2>4. The INNER Loop: Shared-Memory Tiling at a Boundary</h2>
 
 <p>
 Now we zoom in all the way: inside the 4th pass of Block (1, 0), computing the corner output tile (2, 3). The four threads of this block cooperate for two phases, with padding on both the row and column sides, to produce the single valid output <em>C</em>[4, 6] = 190.
 </p>
 
-<h3>6.1 Setting Up Tile (2, 3) — The Corner Case</h3>
+<h3>4.1 Setting Up Tile (2, 3) — The Corner Case</h3>
 
 <p>
 For this tile:
@@ -1031,7 +874,7 @@ This is a feature of the pattern: every thread still participates in the coopera
   <p>All three are independent. The A guard protects reads, the B guard protects reads, and the C guard protects writes. You need all three.</p>
 </div>
 
-<h3>6.2 Phase 0: Load (with padding) and Partial Multiply</h3>
+<h3>4.2 Phase 0: Load (with padding) and Partial Multiply</h3>
 
 <p>
 Phase 0 covers K-dimension indices 0 and 1. Each thread (ty, tx) loads one element of A and one of B:
@@ -1171,7 +1014,7 @@ Phase 0 covers K-dimension indices 0 and 1. Each thread (ty, tx) loads one eleme
   <div class="diagram-caption">Figure 6.1 — Phase 0 of block (1, 0)'s 4th pass. The row-5 slots of A and the col-7 slots of B both get padded with zero. Only thread (0, 0) is doing arithmetic that matters; the other three carry zeros through the multiply-add but will be filtered out by the final write-back guard.</div>
 </div>
 
-<h3>6.3 Phase 1: Load Again and Accumulate</h3>
+<h3>4.3 Phase 1: Load Again and Accumulate</h3>
 
 <p>
 Phase 1 covers K-dimension indices 2 and 3. The shared arrays <code>As</code> and <code>Bs</code> are overwritten with new data:
@@ -1287,7 +1130,7 @@ Phase 1 covers K-dimension indices 2 and 3. The shared arrays <code>As</code> an
   <div class="diagram-caption">Figure 6.2 — Phase 1 completes Thread (0, 0)'s dot product: 53 (phase 0) + 137 (phase 1) = <strong>190</strong>, matching the expected answer. The three OOB threads produced zero, which the write-back guard then discards.</div>
 </div>
 
-<h3>6.4 Write-Back with Bounds Check</h3>
+<h3>4.4 Write-Back with Bounds Check</h3>
 
 <p>
 After the last phase, every thread has a <code>sum</code> variable. Only threads whose global <code>(row, col)</code> falls inside the real output matrix C are allowed to write:
@@ -1318,7 +1161,7 @@ For tile (2, 3): <code>M = 5</code>, <code>N = 7</code>. The four threads and th
 
 <!-- ================================================================== -->
 <div class="page-break"></div>
-<h2>7. The Complete Kernel</h2>
+<h2>5. The Complete Kernel</h2>
 
 <p>
 Here, in one place, is the full kernel we just hand-traced. Nothing hidden:
@@ -1390,13 +1233,13 @@ Three nested loops total: two outer grid-stride loops over the output-tile grid,
 </p>
 
 <!-- ================================================================== -->
-<h2>8. End-to-End Trace Tables</h2>
+<h2>6. End-to-End Trace Tables</h2>
 
 <p>
 Let us verify the kernel on two representative tiles — a clean interior tile (every thread valid) and the corner tile we've been dissecting (only one thread valid).
 </p>
 
-<h3>8.1 A Clean Interior Tile — Tile (0, 0)</h3>
+<h3>6.1 A Clean Interior Tile — Tile (0, 0)</h3>
 
 <p>
 Processed by Block (0, 0) on its first pass. <code>outRow = 0</code>, <code>outCol = 0</code>. All four threads produce real output: C[0,0], C[0,1], C[1,0], C[1,1], all expected to equal 30 / 30 / 70 / 70.
@@ -1438,7 +1281,7 @@ Processed by Block (0, 0) on its first pass. <code>outRow = 0</code>, <code>outC
   </tr>
 </table>
 
-<h3>8.2 The Hardest Tile — Tile (2, 3)</h3>
+<h3>6.2 The Hardest Tile — Tile (2, 3)</h3>
 
 <p>
 Processed by Block (1, 0) on its 4th pass. <code>outRow = 4</code>, <code>outCol = 6</code>. Only C[4, 6] is a real output.
@@ -1489,7 +1332,7 @@ Interior tile: 4 valid writes, no padding needed. Corner tile: 1 valid write, 3 
 </p>
 
 <!-- ================================================================== -->
-<h2>9. Summary — Two Axes, One Kernel</h2>
+<h2>7. Summary — Two Axes, One Kernel</h2>
 
 <div class="diagram">
   <svg width="720" height="330" viewBox="0 0 720 330">
