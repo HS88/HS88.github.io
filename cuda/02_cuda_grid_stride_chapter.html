@@ -337,7 +337,7 @@ This works, but it has three drawbacks:
 
 <div class="note-box">
   <div class="note-box-title">Why Not Just Launch Enough Threads?</div>
-  For an array of 10 billion elements, the naïve approach requires ~39 million blocks (at 256 threads each). That is within the x-dimension limit on modern GPUs, but every one of those blocks has to be scheduled, and any setup a thread does before its work is repeated for every element. A grid-stride loop covers all 10 billion elements with a few thousand blocks and does that setup once per thread.
+  For an array of 10 billion elements, the naïve approach requires ~39 million blocks (at 256 threads each). That is within the x-dimension limit on modern GPUs, but every one of those blocks has to be scheduled. A grid-stride loop covers all 10 billion elements with a few thousand blocks.
 </div>
 
 <!-- ================================================================== -->

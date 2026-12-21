@@ -775,7 +775,7 @@ processArray&lt;&lt;&lt;2 * minGridSize, blockSize&gt;&gt;&gt;(d_A, N);</pre>
 <h2>10. The Recipe as a Calculator</h2>
 
 <p>
-The calculator below runs Steps 0&ndash;4 for you. Pick a GPU and problem size; it runs all four limit checks, finds the tightest, computes occupancy, and tells you what <code>dim3 grid</code> and <code>dim3 block</code> to launch with.
+The calculator below runs Steps 0&ndash;4 for you. Pick a GPU and problem size; it runs all four limit checks, finds the tightest, computes occupancy, and tells you what <code>dim3 grid</code> and <code>dim3 block</code> to launch with. It shapes the grid like the output matrix and rounds each side up, so its block count can come out slightly higher than a hand-picked grid: for the A100 in &sect;7 it suggests <code>dim3(42, 42)</code> = 1,764 blocks rather than <code>dim3(48, 36)</code> = 1,728, both about twice the 864 that fit.
 </p>
 
 <div class="calculator">
@@ -921,14 +921,14 @@ The calculator below runs Steps 0&ndash;4 for you. Pick a GPU and problem size; 
 // ============================================================
 
 const GPUS = {
-  gt200:   { sms: 30,  maxTPB: 512,  maxTPSM: 1024, maxBPSM: 8,  shared: 16,  regs: 16384 },
-  fermi:   { sms: 14,  maxTPB: 1024, maxTPSM: 1536, maxBPSM: 8,  shared: 48,  regs: 32768 },
-  kepler:  { sms: 13,  maxTPB: 1024, maxTPSM: 2048, maxBPSM: 16, shared: 48,  regs: 65536 },
-  pascal:  { sms: 20,  maxTPB: 1024, maxTPSM: 2048, maxBPSM: 32, shared: 96,  regs: 65536 },
-  volta:   { sms: 80,  maxTPB: 1024, maxTPSM: 2048, maxBPSM: 32, shared: 96,  regs: 65536 },
-  ampere:  { sms: 108, maxTPB: 1024, maxTPSM: 2048, maxBPSM: 32, shared: 164, regs: 65536 },
-  ada:     { sms: 128, maxTPB: 1024, maxTPSM: 1536, maxBPSM: 24, shared: 100, regs: 65536 },
-  hopper:  { sms: 132, maxTPB: 1024, maxTPSM: 2048, maxBPSM: 32, shared: 228, regs: 65536 }
+  gt200:   { sms: 30,  maxTPB: 512,  maxTPSM: 1024, maxBPSM: 8,  shared: 16,  regs: 16384, regsT: 16 },
+  fermi:   { sms: 14,  maxTPB: 1024, maxTPSM: 1536, maxBPSM: 8,  shared: 48,  regs: 32768, regsT: 32 },
+  kepler:  { sms: 13,  maxTPB: 1024, maxTPSM: 2048, maxBPSM: 16, shared: 48,  regs: 65536, regsT: 32 },
+  pascal:  { sms: 20,  maxTPB: 1024, maxTPSM: 2048, maxBPSM: 32, shared: 96,  regs: 65536, regsT: 32 },
+  volta:   { sms: 80,  maxTPB: 1024, maxTPSM: 2048, maxBPSM: 32, shared: 96,  regs: 65536, regsT: 32 },
+  ampere:  { sms: 108, maxTPB: 1024, maxTPSM: 2048, maxBPSM: 32, shared: 164, regs: 65536, regsT: 32 },
+  ada:     { sms: 128, maxTPB: 1024, maxTPSM: 1536, maxBPSM: 24, shared: 100, regs: 65536, regsT: 32 },
+  hopper:  { sms: 132, maxTPB: 1024, maxTPSM: 2048, maxBPSM: 32, shared: 228, regs: 65536, regsT: 32 }
 };
 
 const $ = (id) => document.getElementById(id);
@@ -943,6 +943,7 @@ function applyPreset() {
   $('hwMaxBPSM').value = g.maxBPSM;
   $('hwShared').value  = g.shared;
   $('hwRegs').value    = g.regs;
+  $('regsPerThread').value = g.regsT;
   recompute();
 }
 
