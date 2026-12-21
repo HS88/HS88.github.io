@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>End-to-end ML training pipeline · Harmeet Singh</title>
+  <meta name="description" content="The basic steps for taking a model from raw data to a tested result: cleaning, splitting, cross-validation, hyperparameter tuning and final evaluation.">
+  <link rel="canonical" href="https://hs88.github.io/notes/ml-training-pipeline.html">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0b1220" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="End-to-end ML training pipeline">
+  <meta property="og:description" content="The basic steps for taking a model from raw data to a tested result.">
+  <meta property="og:image" content="https://hs88.github.io/assets/img/og.png">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1b33'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Georgia,serif' font-size='28' font-weight='700' fill='%23fff'%3EHS%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="../assets/css/site.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="container">
+      <a class="brand" href="../" aria-label="Harmeet Singh, home">
+        <span class="mark" aria-hidden="true">HS</span>
+        <span class="brand-name">Harmeet Singh</span>
+      </a>
+      <nav class="nav" aria-label="Main">
+        <a href="../#writing">← All writing</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="container">
+    <article class="article">
+      <p class="eyebrow">Machine learning · Note</p>
+      <h1>End-to-end ML training pipeline</h1>
+      <p class="lede">The basic steps for taking a model from raw data to a tested result.</p>
+
+      <h2>The steps</h2>
+      <ol class="numbered">
+        <li><strong>Explore and clean the data.</strong>
+          <ul>
+            <li>Clean continuous data.</li>
+            <li>Clean categorical data.</li>
+          </ul>
+        </li>
+        <li><strong>Split the data</strong> into training, validation and test sets.</li>
+        <li><strong>Fit an initial model and evaluate it</strong> with 5-fold cross-validation.
+          <ul>
+            <li>Split the training data into 5 subsets (folds).</li>
+            <li>Fit the model 5 times: each time, train on 4 folds and evaluate on the remaining one.</li>
+          </ul>
+        </li>
+        <li><strong>Tune hyperparameters.</strong>
+          <ul>
+            <li>Grid search can be used for tuning.</li>
+          </ul>
+        </li>
+        <li><strong>Select the top few models</strong> and evaluate them on the validation set.</li>
+        <li><strong>Select the best model</strong> based on the validation set, then evaluate it on the test set.</li>
+      </ol>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <span>© Harmeet Singh</span>
+    </div>
+  </footer>
+</body>
+</html>
