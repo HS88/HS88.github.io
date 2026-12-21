@@ -1,222 +1,141 @@
 <!DOCTYPE html>
-<html>
-  <head>
-    <title>Harmeet Singh</title>
-    <style>
-      /* CSS styles for the collapsible panels */
-      .collapsible {
-        background-color: #eee;
-        color: #444;
-        cursor: pointer;
-        padding: 18px;
-        width: 100%;
-        border: none;
-        text-align: left;
-        outline: none;
-        font-size: 15px;
-      }
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Harmeet Singh · Machine learning</title>
+  <meta name="description" content="Harmeet Singh learns by building. Notes on machine learning, including a CUDA series from threads to launch design.">
+  <link rel="canonical" href="https://hs88.github.io/">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0b1220" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://hs88.github.io/">
+  <meta property="og:title" content="Harmeet Singh">
+  <meta property="og:description" content="Learn fast. Build to understand. Ship what works. Notes on machine learning.">
+  <meta property="og:image" content="https://hs88.github.io/assets/img/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Harmeet Singh. Learn fast. Build to understand. Ship what works.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1b33'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Georgia,serif' font-size='28' font-weight='700' fill='%23fff'%3EHS%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="assets/css/site.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
 
-      .active, .collapsible:hover {
-        background-color: #ccc;
-      }
-
-      .panel {
-        padding: 0 18px;
-        background-color: white;
-        max-height: 0;
-        overflow: hidden;
-        transition: max-height 0.2s ease-out;
-      }
-
-      /* CSS styles for the navigation bar */
-      nav {
-        background-color: #333;
-        overflow: hidden;
-      }
-
-      nav ul {
-        margin: 0;
-        padding: 0;
-        list-style-type: none;
-        display: flex;
-        justify-content: center;
-      }
-
-      nav li {
-        margin: 0;
-      }
-
-      nav a {
-        display: block;
-        color: white;
-        text-align: center;
-        padding: 14px 16px;
-        text-decoration: none;
-      }
-
-      nav a:hover {
-        background-color: #ddd;
-        color: black;
-      }
-
-      /* CSS styles for the page content */
-      .content {
-        max-width: 800px;
-        margin: 0 auto;
-        padding: 20px;
-      }
-
-      h1, h2 {
-        text-align: center;
-      }
-
-      /* Apps / projects card grid */
-      .apps-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-        gap: 16px;
-        margin: 20px 0 10px;
-      }
-      .app-card {
-        display: block;
-        background: #f7faff;
-        border: 1px solid #cfe0f0;
-        border-left: 4px solid #0066cc;
-        border-radius: 6px;
-        padding: 16px 20px;
-        text-decoration: none;
-        color: inherit;
-        transition: background 0.15s ease, transform 0.15s ease;
-      }
-      .app-card:hover {
-        background: #eef5ff;
-        transform: translateY(-2px);
-        box-shadow: 0 3px 8px rgba(0,102,204,0.12);
-      }
-      .app-card .app-title {
-        font-size: 15px;
-        font-weight: bold;
-        color: #0066cc;
-        margin: 0 0 6px;
-      }
-      .app-card .app-desc {
-        font-size: 13px;
-        color: #555;
-        line-height: 1.5;
-        margin: 0;
-      }
-      .app-card .app-url {
-        font-size: 11px;
-        color: #888;
-        font-family: 'Courier New', monospace;
-        margin-top: 8px;
-        display: block;
-      }
-
-    </style>
-  </head>
-  <body>
-    <!-- Navigation of child pages at the top -->
-    <nav>
-      <ul>
-        <li><a href="#">Home</a></li>
-        <li><a href="#">About</a></li>
-        <li><a href="#">Contact</a></li>
-      </ul>
-    </nav>
-
-    <!-- Home page with title -->
-    <div class="content">
-      <h1>Hi! I am Harmeet Singh.</h1>
-	  <h1>Welcome to my website!</h1>
-
-      <!-- Apps / projects -->
-      <h2>Apps &amp; Projects</h2>
-      <div class="apps-grid">
-        <a class="app-card" href="https://harmeet-singh.streamlit.app/" target="_blank" rel="noopener">
-          <div class="app-title">Harmeet &mdash; Streamlit App &nbsp;&rarr;</div>
-          <p class="app-desc">Interactive Streamlit application. Click to open in a new tab.</p>
-          <span class="app-url">harmeet-singh.streamlit.app</span>
-        </a>
-        <a class="app-card" href="cuda/" target="_self">
-          <div class="app-title">CUDA Chapter Index &nbsp;&rarr;</div>
-          <p class="app-desc">A five-chapter beginner-friendly series on GPU programming, from thread basics to kernel launch design.</p>
-          <span class="app-url">/cuda/</span>
-        </a>
-      </div>
-
-      <!-- A child page that has collapsible panels -->
-      <h2>Notes</h2>
-      <button class="collapsible">Machine Learning</button>
-      <div class="panel">
-		  <ul>
-			<li>
-			  <h3>Basic Concepts for ML end to end model training pipeline</h3>
-			  <ul>
-				<li>Explore and clean the data
-					<ul>
-						<li>Clean continuous data</li>
-						<li>Clean categorical data</li>
-					</ul>
-				</li>
-				<li>Split data into train/validation/test set</li>
-				<li>Fit an initial model and evaluate
-				  <ul>
-					  <li>5-cross validation
-					  	<ul>
-								<li>It splits training data into 5 sets</li>
-					  		<li>It fits the model 5 times, each time fitting the model on 4 subsets and evaluating on 5 set</li>
-					  	</ul>
-					  </li>
-				  </ul>
-				</li>
-				<li>Tune hyper-parameters
-				  <ul>Grid search can be used for tuning
-				  </ul>
-				</li>
-				<li>Select top few models and evaluate on validation set</li>
-				<li>Select best model on basis of validation set and evaluate on test set</li>
-			  </ul>
-			</li>
-		  </ul>
-      </div>
-
-      <button class="collapsible">CUDA &mdash; GPU Programming Notes</button>
-      <div class="panel">
-        <p>A beginner-friendly five-chapter series on CUDA, from the mental model of threads/blocks all the way to designing kernel launch dimensions for any GPU.</p>
-        <p><strong><a href="cuda/">&rarr; Open the CUDA chapter index</a></strong></p>
-        <ol>
-          <li><a href="cuda/01_cuda_foundations_primer.html">Foundations Primer</a> &mdash; grid, block, thread; shared memory; warps</li>
-          <li><a href="cuda/02_cuda_grid_stride_chapter.html">Grid-Stride Loops</a> &mdash; handling data bigger than your threads</li>
-          <li><a href="cuda/03_cuda_tiled_memory_chapter.html">Tiled Shared Memory</a> &mdash; reducing global memory traffic</li>
-          <li><a href="cuda/04_cuda_combined_example_chapter.html">Worked Example</a> &mdash; tiled + grid-stride matmul, traced by hand</li>
-          <li><a href="cuda/06_cuda_launch_design_chapter.html">Launch Design Process</a> &mdash; picking grid/block/tile from hardware</li>
-        </ol>
-        <p style="font-size: 12px; color: #888; font-style: italic;">Note: the prose was written using AI (Claude), but the questions and learning path are mine &mdash; I wanted to learn CUDA properly and used AI to help me turn my notes into readable chapters. See the "About this page" footer on each chapter for details.</p>
-      </div>
-
-      <button class="collapsible">Panel 3</button>
-      <div class="panel">
-        <p>Sed ut perspiciatis unde omnis iste natus error sit voluptatem accusantium doloremque laudantium, totam rem aperiam.</p>
-      </div>
+  <header class="site-header">
+    <div class="container">
+      <a class="brand" href="./" aria-label="Harmeet Singh, home">
+        <span class="mark" aria-hidden="true">HS</span>
+        <span class="brand-name">Harmeet Singh</span>
+      </a>
+      <nav class="nav" aria-label="Main">
+        <a href="#writing">Writing</a>
+        <a href="#contact">Contact</a>
+      </nav>
     </div>
+  </header>
 
-    <!-- JavaScript code to handle the collapsible panels -->
-    <script>
-      var coll = document.getElementsByClassName("collapsible");
-      var i;
+  <main id="main">
+    <section class="hero">
+      <div class="container">
+        <div class="hero-grid">
+          <div>
+            <p class="eyebrow">Machine learning</p>
+            <h1><span>Learn fast.</span> <span>Build to understand.</span> <span>Ship what works.</span></h1>
+            <p class="lede">I'm Harmeet Singh, an engineer who learns by building. Every new topic goes through the same three steps.</p>
+            <div class="actions">
+              <a class="btn btn-primary" href="#writing">Read my notes</a>
+              <a class="btn" href="#contact">Get in touch</a>
+            </div>
+          </div>
+          <figure class="portrait">
+            <!-- To change the photo, replace assets/img/headshot.jpg. Any size works: it is cropped to 4:5, keeping the upper-middle of the image. -->
+            <img src="assets/img/headshot.jpg" width="800" height="1000" alt="Harmeet Singh" fetchpriority="high">
+          </figure>
+        </div>
 
-      for (i = 0; i < coll.length; i++) {
-        coll[i].addEventListener("click", function() {
-          this.classList.toggle("active");
-          var panel = this.nextElementSibling;
-          if (panel.style.maxHeight) {
-            panel.style.maxHeight = null;
-          } else {
-            panel.style.maxHeight = panel.scrollHeight + "px";
-          }
-        });
-      }
-    </script>
-  </body>
+        <ol class="loop" aria-label="How I work">
+          <li class="step">
+            <span class="step-num" aria-hidden="true">01</span>
+            <h3>Learn</h3>
+            <p>Start from first principles and keep going until I can explain it simply.</p>
+          </li>
+          <li class="step">
+            <span class="step-num" aria-hidden="true">02</span>
+            <h3>Build</h3>
+            <p>Turn each idea into something I can run, break and measure.</p>
+          </li>
+          <li class="step">
+            <span class="step-num" aria-hidden="true">03</span>
+            <h3>Apply</h3>
+            <p>Put what holds up to work, and write it down for the next person.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="writing" aria-labelledby="writing-title">
+      <div class="container">
+        <div class="section-head">
+          <h2 id="writing-title">Writing</h2>
+          <p>A collection of my personal notes as I explore the world of data systems and machine learning.</p>
+        </div>
+        <div class="grid-2">
+          <article class="panel">
+            <span class="kicker">GPU programming · Series</span>
+            <h3><a href="cuda/">CUDA Learning Notes</a></h3>
+            <p>A beginner-friendly walk from “what is a thread?” to “how do I pick launch dimensions on any GPU?”</p>
+            <ol class="chapters">
+              <li><a href="cuda/01_cuda_foundations_primer.html">Foundations primer</a></li>
+              <li><a href="cuda/02_cuda_grid_stride_chapter.html">Grid-stride loops</a></li>
+              <li><a href="cuda/03_cuda_tiled_memory_chapter.html">Tiled shared memory</a></li>
+              <li><a href="cuda/04_cuda_combined_example_chapter.html">Worked example</a></li>
+              <li><a href="cuda/06_cuda_launch_design_chapter.html">Launch design process</a></li>
+            </ol>
+            <div class="panel-foot">
+              <span class="fine">Prose written using AI from my own notes and questions.</span>
+              <a class="more" href="cuda/">Start reading →</a>
+            </div>
+          </article>
+          <article class="panel">
+            <span class="kicker">Machine learning · Note</span>
+            <h3><a href="notes/ml-training-pipeline.html">End-to-end ML training pipeline</a></h3>
+            <p>The steps from raw data to a tested model.</p>
+            <ol class="chips">
+              <li>Clean</li>
+              <li>Split</li>
+              <li>Cross-validate</li>
+              <li>Tune</li>
+              <li>Select</li>
+              <li>Test</li>
+            </ol>
+            <div class="panel-foot">
+              <a class="more" href="notes/ml-training-pipeline.html">Read the note →</a>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="contact" aria-labelledby="contact-title">
+      <div class="container">
+        <div class="closing">
+          <h2 id="contact-title">Contact</h2>
+          <div class="actions">
+            <a class="btn btn-invert" href="https://www.linkedin.com/in/your-profile/">Connect on LinkedIn ↗</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <span>© Harmeet Singh</span>
+      <a href="https://harmeet-singh.streamlit.app/">Streamlit app ↗</a>
+    </div>
+  </footer>
+</body>
 </html>
