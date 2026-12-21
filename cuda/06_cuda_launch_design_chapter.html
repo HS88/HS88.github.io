@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>Chapter: Designing Launch Dimensions — Grid, Block, and Tile Size from the Hardware Up</title>
+<title>Chapter 5: Designing Launch Dimensions — CUDA Learning Notes</title>
 <link rel="stylesheet" href="cuda.css">
 <style>
   /* ===== Interactive Calculator ===== */
@@ -156,15 +156,11 @@
 </head>
 <body>
 
+<div class="chapter-number">Chapter 5 of 5</div>
 <h1>Designing Launch Dimensions: Grid, Block, and Tile Size from the Hardware Up</h1>
 
-<div class="epigraph">
-  "Occupancy is not a goal — it's a budget. The chip gives you a fixed number of threads, warps, blocks, and bytes per SM. Your job is to spend that budget so no resource is wasted and no resource is overbooked."
-  <div class="epigraph-author">— the author, after Volkov (GTC 2010) and the CUDA Programming Guide</div>
-</div>
-
 <p>
-In the earlier chapters you saw <em>what</em> grid-stride and tiling do, and we hand-traced one combined example on a specific GPU. But every time you write a new kernel, you have to decide three numbers:
+The previous chapter, <a href="04_cuda_combined_example_chapter.html"><em>Worked Example</em></a>, traced the combined kernel with its launch parameters taken as given: <code>T = 2</code> and a 2 &times; 2 grid. On a real GPU you have to choose three numbers:
 </p>
 
 <ol>
@@ -189,7 +185,8 @@ Pick them wrong and the chip sits half-idle, or your kernel refuses to launch be
     <li>Worked Example: GT200 and A100 (4096&times;4096 Matmul)</li>
     <li>Cheat Sheet &mdash; Quick Picks for Common GPUs</li>
     <li>The Escape Hatch: Let CUDA Do the Arithmetic</li>
-    <li>Summary</li>
+    <li>The Recipe as a Calculator</li>
+    <li>Key Takeaways</li>
   </ol>
 </div>
 
@@ -310,6 +307,8 @@ int main() {
     return 0;
 }</pre>
 
+<p>The probe needs CUDA 11 or later, which added <code>maxBlocksPerMultiProcessor</code>. CUDA dropped GT200 after version 6.5, so its row below comes from NVIDIA's documentation rather than the probe.</p>
+
 <p>Four concrete examples to keep handy as anchors:</p>
 
 <table>
@@ -394,10 +393,6 @@ This is the first decision, and it almost picks itself. First the hard check fro
   These give you the right balance of per-block parallelism and room for many blocks per SM on nearly every architecture from Fermi through Hopper.
 </div>
 
-<p>
-Why not 128? It works, but with only 4 warps per block, a single stalled warp is a bigger fraction of your block's progress. Why not 1024? Only 1 or 2 blocks per SM, so each barrier stalls half or all of the SM's warps. 256 is the sweet spot.
-</p>
-
 <!-- ================================================================== -->
 <h2>4. Step 2 &mdash; Pick TILE from the Shared Memory Budget</h2>
 
@@ -422,9 +417,9 @@ TILE   &le;  sqrt( shrPSM / (8 &times; desiredBlocksPerSM) )</pre>
   </thead>
   <tbody>
     <tr><td>GT200</td><td class="num">16 KB</td><td class="num">4 KB</td><td class="num">22</td><td class="num">16</td></tr>
-    <tr><td>GTX 1080</td><td class="num">96 KB</td><td class="num">24 KB</td><td class="num">54</td><td class="num">32</td></tr>
-    <tr><td>A100</td><td class="num">164 KB</td><td class="num">41 KB</td><td class="num">71</td><td class="num">32</td></tr>
-    <tr><td>H100</td><td class="num">228 KB</td><td class="num">57 KB</td><td class="num">84</td><td class="num">32</td></tr>
+    <tr><td>GTX 1080</td><td class="num">96 KB</td><td class="num">24 KB</td><td class="num">55</td><td class="num">32</td></tr>
+    <tr><td>A100</td><td class="num">164 KB</td><td class="num">41 KB</td><td class="num">72</td><td class="num">32</td></tr>
+    <tr><td>H100</td><td class="num">228 KB</td><td class="num">57 KB</td><td class="num">85</td><td class="num">32</td></tr>
   </tbody>
 </table>
 
@@ -514,11 +509,7 @@ For TILE=16 on an A100: 108 &times; 8 = <strong>864 blocks</strong> can run simu
 <h3>6.1 Launched &ne; Resident: the Scheduler Does the Queueing</h3>
 
 <p>
-As <a href="01_cuda_foundations_primer.html"><em>CUDA Foundations</em></a> (&sect;10) explains, <strong>the grid size you pass to <code>&lt;&lt;&lt;grid, block&gt;&gt;&gt;</code> is not what runs on the chip at once</strong>: <code>concurrentBlocks</code> only bounds how many blocks are <em>resident</em>. The rest of the grid &mdash; up to 2<sup>31</sup>&minus;1 blocks in x &mdash; waits in a queue that the scheduler drains in waves.
-</p>
-
-<p>
-So when the recipe says "launch 2&ndash;4&times; concurrentBlocks," that is <em>not</em> a limit violation. You are telling the scheduler: "here are twice as many blocks as the chip can hold &mdash; serve them in two waves." The first wave fills the SMs; as blocks finish, the scheduler backfills from wave two until the queue is empty.
+As <a href="01_cuda_foundations_primer.html"><em>CUDA Foundations</em></a> (&sect;10) explains, <code>concurrentBlocks</code> limits how many blocks are <em>resident</em>, not how many you launch: a grid of 2&times; <code>concurrentBlocks</code> runs as two back-to-back waves, with the scheduler starting a queued block each time a resident one finishes.
 </p>
 
 <div class="diagram">
@@ -601,7 +592,7 @@ Two failure modes bracket the useful range. Launch too few blocks and the chip's
 </div>
 
 <p>
-<strong>Too many &mdash; no amortization.</strong> Each block has non-trivial fixed cost: register allocation, shared-memory initialization, the final <code>__syncthreads()</code> + stores + cleanup. With grid-stride, that cost is amortized over many output tiles. At 100&times; concurrent each block does only one tile, so the fixed cost dominates. At 2&ndash;4&times;, you get both benefits: the scheduler always has backfill to hide tail imbalance, <em>and</em> each block still does enough work for amortization to matter.
+<strong>Too many &mdash; less reuse.</strong> Each block pays a fixed cost to be scheduled onto an SM and to set up its indices. A grid-stride block pays it once for many tiles; one block per tile pays it for every tile. That matters when tiles are cheap. When each tile is a lot of work, as in a large-K matmul, the difference is small, and the case for 2&ndash;4&times; is mainly that the launch no longer depends on the problem size.
 </p>
 
 <p>
@@ -722,7 +713,7 @@ matMulTiledStrided&lt;&lt;&lt;grid, block&gt;&gt;&gt;(A, B, C, 4096, 4096, 4096)
 <h2>8. Cheat Sheet &mdash; Quick Picks for Common GPUs</h2>
 
 <p>
-If you want a reasonable starting point without running the calculator, here's what to grab off the shelf for float32 matmul:
+If you want a reasonable starting point without running the calculator in &sect;10, here's what to grab off the shelf for float32 matmul:
 </p>
 
 <table>
@@ -739,7 +730,7 @@ If you want a reasonable starting point without running the calculator, here's w
 </table>
 
 <p>
-Blocks per SM come from the four limits in &sect;5, assuming a lean kernel at about 32 registers per thread (16 on GT200, as in &sect;7). The launch is twice what fits at once, the &sect;6 rule for problems much larger than the chip. For other register counts, use the calculator below.
+Blocks per SM come from the four limits in &sect;5, assuming a lean kernel at about 32 registers per thread (16 on GT200, as in &sect;7). The launch is twice what fits at once, the &sect;6 rule for problems much larger than the chip. For other register counts, use the calculator in &sect;10.
 </p>
 
 <p>
@@ -780,51 +771,12 @@ processArray&lt;&lt;&lt;2 * minGridSize, blockSize&gt;&gt;&gt;(d_A, N);</pre>
 <p>Then <strong>profile with Nsight Compute</strong>. Its occupancy section shows which limit binds, and the rest of the report shows what no formula predicts: bank conflicts, uncoalesced loads and stall reasons.</p>
 
 <!-- ================================================================== -->
-<h2>10. Summary</h2>
-
-<div class="key-concept">
-  <div class="key-concept-title">The complete design process</div>
-
-<pre style="background:#fff;border:none;padding:0;margin:8px 0">
-Step 0:  Query cudaGetDeviceProperties, write down 6 values
-         (numSMs, maxTPB, maxTPSM, maxBPSM, shrPSM, regsPerSM)
-
-Step 1:  threadsPerBlock = TILE &times; TILE
-         - start TILE = 16   (gives 256 threads)
-         - must be &le; maxTPB, must be multiple of 32
-
-Step 2:  sharedPerBlock = 2 &times; TILE&sup2; &times; bytesPerElement
-         - verify TILE&sup2; &le; shrPSM / (8 &times; desiredBlocksPerSM)
-
-Step 3:  blocksPerSM = min of:
-            maxBPSM
-            maxTPSM / threadsPerBlock
-            shrPSM / sharedPerBlock
-            regsPerSM / (regsPerThread &times; threadsPerBlock)
-         - regsPerThread from nvcc -Xptxas -v, or let
-           cudaOccupancyMaxActiveBlocksPerMultiprocessor do all four (&sect;9)
-         occupancy = blocksPerSM &times; threadsPerBlock / maxTPSM
-         target occupancy &ge; 50% as a starting point, then measure
-
-Step 4:  concurrentBlocks = numSMs &times; blocksPerSM
-         if outputTiles &gt;&gt; concurrentBlocks:
-             launch 2-4 &times; concurrentBlocks  (use grid-stride)
-         else:
-             launch outputTiles blocks directly
-</pre>
-</div>
-
-<div class="key-concept">
-  <div class="key-concept-title">Remember:</div>
-  Hardware picks the budget. You pick the tile. The compiler picks the registers. The runtime picks the schedule.<br>
-  Your job is to make the four limits balance, so no resource &mdash; block slots, threads, shared memory, registers &mdash; is the bottleneck alone.
-</div>
+<div class="page-break"></div>
+<h2>10. The Recipe as a Calculator</h2>
 
 <p>
-And here is the recipe above, mechanized. Pick a GPU and problem size below; the calculator runs all four limit checks, finds the tightest, computes occupancy, and tells you exactly what <code>dim3 grid</code> and <code>dim3 block</code> to launch with.
+The calculator below runs Steps 0&ndash;4 for you. Pick a GPU and problem size; it runs all four limit checks, finds the tightest, computes occupancy, and tells you what <code>dim3 grid</code> and <code>dim3 block</code> to launch with.
 </p>
-
-<p class="page-break"></p>
 
 <div class="calculator">
   <h3>Launch Dimension Calculator</h3>
@@ -962,10 +914,6 @@ And here is the recipe above, mechanized. Pick a GPU and problem size below; the
     </div>
   </div>
 </div>
-
-<p>
-Next time you write a kernel, open this calculator, plug in your GPU and your problem, and launch with confidence.
-</p>
 
 <script>
 // ============================================================
@@ -1117,23 +1065,22 @@ function recompute() {
     verdict = '<strong>Infeasible:</strong> no blocks fit on an SM with these settings. Shrink TILE, registers, or block size.';
   } else {
     // Pick grid: oversubscribe 2-4x if problem is large
-    let gridBlocks;
-    let strategy;
-    if (outputTiles <= concurrent) {
-      gridBlocks = outputTiles;
-      strategy = `Problem fits on-chip in one wave &mdash; launch exactly <strong>${fmt(outputTiles)}</strong> blocks (no grid-stride needed).`;
-    } else if (ratio <= 8) {
-      gridBlocks = outputTiles;
-      strategy = `Problem is a few waves of work &mdash; launch all <strong>${fmt(outputTiles)}</strong> blocks and let the scheduler drain them.`;
-    } else {
-      gridBlocks = 2 * concurrent;
-      const perBlock = Math.ceil(outputTiles / gridBlocks);
-      strategy = `Problem is <strong>${ratio.toFixed(0)}&times;</strong> larger than the chip &mdash; launch <strong>${fmt(gridBlocks)}</strong> blocks (2&times; concurrent) and use grid-stride. Each block will iterate over ~${perBlock} output tiles.`;
-    }
+    const useGridStride = ratio > 8;
+    const gridBlocks = useGridStride ? 2 * concurrent : outputTiles;
 
     // Shape the grid into a 2D block
     const gx = Math.max(1, Math.min(tilesX, Math.ceil(Math.sqrt(gridBlocks * tilesX / Math.max(tilesY,1)))));
     const gy = Math.max(1, Math.ceil(gridBlocks / gx));
+
+    let strategy;
+    if (outputTiles <= concurrent) {
+      strategy = `Problem fits on-chip in one wave &mdash; launch exactly <strong>${fmt(outputTiles)}</strong> blocks (no grid-stride needed).`;
+    } else if (!useGridStride) {
+      strategy = `Problem is a few waves of work &mdash; launch all <strong>${fmt(outputTiles)}</strong> blocks and let the scheduler drain them.`;
+    } else {
+      const perBlock = Math.ceil(outputTiles / (gx * gy));
+      strategy = `Problem is <strong>${ratio.toFixed(0)}&times;</strong> larger than the chip &mdash; launch <strong>${fmt(gx * gy)}</strong> blocks (about 2&times; concurrent) and use grid-stride. Each block will iterate over ~${perBlock} output tiles.`;
+    }
 
     gridLaunch =
       '<span class="kw">dim3</span> block(<span class="num">' + kn.tile + '</span>, <span class="num">' + kn.tile + '</span>);' +
@@ -1178,9 +1125,44 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 </script>
 
+<!-- ================================================================== -->
+<h2>11. Key Takeaways</h2>
+
+<div class="key-concept">
+  <div class="key-concept-title">The complete design process</div>
+
+<pre style="background:#fff;border:none;padding:0;margin:8px 0">
+Step 0:  Query cudaGetDeviceProperties, write down 6 values
+         (numSMs, maxTPB, maxTPSM, maxBPSM, shrPSM, regsPerSM)
+
+Step 1:  threadsPerBlock = TILE &times; TILE
+         - start TILE = 16   (gives 256 threads)
+         - must be &le; maxTPB, must be multiple of 32
+
+Step 2:  sharedPerBlock = 2 &times; TILE&sup2; &times; bytesPerElement
+         - verify TILE&sup2; &le; shrPSM / (8 &times; desiredBlocksPerSM)
+
+Step 3:  blocksPerSM = min of:
+            maxBPSM
+            maxTPSM / threadsPerBlock
+            shrPSM / sharedPerBlock
+            regsPerSM / (regsPerThread &times; threadsPerBlock)
+         - regsPerThread from nvcc -Xptxas -v, or let
+           cudaOccupancyMaxActiveBlocksPerMultiprocessor do all four (&sect;9)
+         occupancy = blocksPerSM &times; threadsPerBlock / maxTPSM
+         target occupancy &ge; 50% as a starting point, then measure
+
+Step 4:  concurrentBlocks = numSMs &times; blocksPerSM
+         if outputTiles &gt;&gt; concurrentBlocks:
+             launch 2-4 &times; concurrentBlocks  (use grid-stride)
+         else:
+             launch outputTiles blocks directly
+</pre>
+</div>
+
 <hr style="margin-top: 50px; border: none; border-top: 2px solid #333;"/>
 <p style="text-align: center; font-style: italic; color: #666; margin-top: 20px;">
-End of Chapter — Designing Launch Dimensions
+End of Chapter 5 — Designing Launch Dimensions
 </p>
 
 <div>
@@ -1189,7 +1171,6 @@ End of Chapter — Designing Launch Dimensions
 <div id="ai-disclaimer-banner" style="margin:60px auto 40px;padding-top:20px;border-top:1px solid #ddd;max-width:880px;font-family:'Helvetica Neue',Arial,sans-serif;font-size:10.5pt;color:#555;line-height:1.6">
   <strong style="color:#333">About this page.</strong>
   The prose here was <em>written using AI</em>. The questions, the learning path, and the decisions about what to include are mine &mdash; I wanted to learn CUDA properly and used AI to help me turn my scratch notes into readable chapters. Please cross-reference with authoritative sources (<a href="https://docs.nvidia.com/cuda/" style="color:#0066cc">NVIDIA CUDA Programming Guide</a>, the <em>Programming Massively Parallel Processors</em> textbook, etc.) before relying on anything here for production work.
-  &nbsp;&middot;&nbsp;
 </div>
 </body>
 </html>

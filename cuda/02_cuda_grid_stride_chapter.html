@@ -2,17 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>Chapter: CUDA Grid-Stride Loops — A Complete Guide</title>
+<title>Chapter 2: Grid-Stride Loops — CUDA Learning Notes</title>
 <link rel="stylesheet" href="cuda.css">
 </head>
 <body>
 
+<div class="chapter-number">Chapter 2 of 5</div>
 <h1>Grid-Stride Loops in CUDA Programming</h1>
-
-<div class="epigraph">
-  "The art of parallel programming is not in doing many things at once, but in dividing the work so that many hands make it light."
-  <div class="epigraph-author">— Adapted from John Heywood</div>
-</div>
 
 <div class="toc">
   <h3>Contents of This Chapter</h3>
@@ -330,17 +326,13 @@ Let us unpack this code visually. Suppose <strong>N = 10</strong> and we choose 
 </div>
 
 <p>
-This works perfectly for small to moderate values of <em>N</em>. But it has several problems:
+This works, but it has three drawbacks:
 </p>
 
 <ol>
-  <li><strong>Maximum grid size limit.</strong> CUDA limits <code>gridDim.x</code> to 2,147,483,647 (2<sup>31</sup> − 1) for compute capability 3.0+, but older hardware or the y/z dimensions have much smaller limits (65,535). If your data is too large, you simply cannot launch enough blocks.</li>
-
-  <li><strong>Occupancy waste.</strong> Launching exactly <em>N</em>/256 blocks might not align well with the GPU's streaming multiprocessors (SMs). You might launch too many blocks, causing scheduling overhead, or you might not launch enough to keep the GPU busy during memory stalls.</li>
-
-  <li><strong>Inflexibility.</strong> The kernel only works when each thread processes exactly one element. If you later want to do serial work within each thread (for better instruction-level parallelism or to reduce launch overhead), you need to rewrite the kernel.</li>
-
-  <li><strong>Debugging difficulty.</strong> With the one-thread-per-element pattern, you cannot easily run the kernel with a single thread or a single block to debug it, because changing the launch configuration changes which elements get processed.</li>
+  <li><strong>The data sets the launch size.</strong> The grid grows with <em>N</em>, so you cannot size it for the GPU, and 2D or 3D launches run into the 65,535-block limit on the y and z dimensions.</li>
+  <li><strong>No reuse.</strong> Each thread handles one element, so any setup it does before the work is repeated <em>N</em> times instead of once per thread.</li>
+  <li><strong>No small debug launch.</strong> Shrinking the launch leaves elements unprocessed, so you cannot run the whole array on one thread.</li>
 </ol>
 
 <div class="note-box">
@@ -1147,7 +1139,7 @@ These are 32 consecutive addresses — perfectly coalesced! The alternative (giv
     <!-- Summary -->
     <rect x="40" y="200" width="640" height="48" rx="6" fill="#e8f5e9" stroke="#2e7d32" stroke-width="2"/>
     <text x="360" y="220" text-anchor="middle" font-size="11" fill="#1b5e20" font-weight="bold">Grid-stride loops ensure that within any warp, threads access consecutive memory addresses.</text>
-    <text x="360" y="238" text-anchor="middle" font-size="11" fill="#1b5e20">So the hardware can serve a warp's loads with one wide transaction instead of one per thread.
+    <text x="360" y="238" text-anchor="middle" font-size="11" fill="#1b5e20">So the hardware can serve a warp's loads with one wide transaction instead of one per thread.</text>
   </svg>
   <div class="diagram-caption">Figure 7.1 — Grid-stride vs. chunk-based memory access. In the grid-stride pattern, a warp's threads touch adjacent addresses (coalesced). In the chunk-based pattern, each thread "owns" a contiguous range, so simultaneous accesses are far apart (uncoalesced).</div>
 </div>
@@ -1290,7 +1282,7 @@ Correct is not the same as fast. In a kernel like matrix multiplication, where m
 
 <hr style="margin-top: 50px; border: none; border-top: 2px solid #333;"/>
 <p style="text-align: center; font-style: italic; color: #666; margin-top: 20px;">
-End of Chapter — Grid-Stride Loops in CUDA Programming
+End of Chapter 2 — Grid-Stride Loops
 </p>
 
 <div>
@@ -1299,7 +1291,6 @@ End of Chapter — Grid-Stride Loops in CUDA Programming
 <div id="ai-disclaimer-banner" style="margin:60px auto 40px;padding-top:20px;border-top:1px solid #ddd;max-width:880px;font-family:'Helvetica Neue',Arial,sans-serif;font-size:10.5pt;color:#555;line-height:1.6">
   <strong style="color:#333">About this page.</strong>
   The prose here was <em>written using AI</em>. The questions, the learning path, and the decisions about what to include are mine &mdash; I wanted to learn CUDA properly and used AI to help me turn my scratch notes into readable chapters. Please cross-reference with authoritative sources (<a href="https://docs.nvidia.com/cuda/" style="color:#0066cc">NVIDIA CUDA Programming Guide</a>, the <em>Programming Massively Parallel Processors</em> textbook, etc.) before relying on anything here for production work.
-  &nbsp;&middot;&nbsp;
 </div>
 </body>
 </html>

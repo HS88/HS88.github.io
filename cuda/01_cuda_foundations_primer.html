@@ -2,17 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>Primer: CUDA Foundations — A Beginner's Mental Model</title>
+<title>Chapter 1: CUDA Foundations — CUDA Learning Notes</title>
 <link rel="stylesheet" href="cuda.css">
 </head>
 <body>
 
+<div class="chapter-number">Chapter 1 of 5</div>
 <h1>CUDA Foundations: A Beginner's Mental Model</h1>
-
-<div class="epigraph">
-  "Before you can learn the fancy tricks, you need to know what the pieces are and where they live. This primer is for anyone who has read a CUDA kernel and thought: wait, how does that even work?"
-  <div class="epigraph-author">— Why this document exists</div>
-</div>
 
 <p>
 This primer answers four questions that trip up almost every CUDA beginner:
@@ -30,7 +26,7 @@ Once these four click, the rest of the series — grid-stride loops, shared-memo
 </p>
 
 <div class="toc">
-  <h3>Contents of This Primer</h3>
+  <h3>Contents of This Chapter</h3>
   <ol>
     <li>The Three Scales: Grid, Block, Thread</li>
     <li>What Each Thread Owns For Itself</li>
@@ -43,8 +39,7 @@ Once these four click, the rest of the series — grid-stride loops, shared-memo
     <li>Context Switching</li>
     <li>Launched vs. Resident — and Occupancy</li>
     <li>A Tiny Cooperative Example</li>
-    <li>Common Misconceptions, Cleared Up</li>
-    <li>Summary</li>
+    <li>Key Takeaways</li>
   </ol>
 </div>
 
@@ -275,7 +270,7 @@ The table below shows the same picture from the code's side: where each kind of 
 <h2>6. How Threads Talk</h2>
 
 <p>
-The thing to note is that <strong>thread A never reaches into thread B</strong>. Threads do not have access to each other's registers. They do not call each other. They do not pass messages directly.
+The thing to note is that <strong>thread A never reaches into thread B</strong>. Threads do not have access to each other's registers. They do not call each other. They do not pass messages directly. (Within a warp — the group of 32 threads described in §8 — shuffle intrinsics such as <code>__shfl_sync</code> are the one exception: they pass a register value from one thread to another. These chapters don't use them.)
 </p>
 
 <p>
@@ -387,6 +382,10 @@ Each block runs on <em>one</em> SM. Each SM has <em>its own</em> shared-memory h
 Similarly, <code>__syncthreads()</code> is a barrier wired into the SM; it can only coordinate threads that are co-located on that SM in that block. There is no cross-SM barrier. (Two advanced features relax these rules: cooperative launches provide a grid-wide barrier, <code>grid.sync()</code>, and on Hopper GPUs, blocks in the same thread-block cluster can read each other's shared memory. Both are beyond the scope of these chapters.)
 </p>
 
+<p>
+Blocks also run in no guaranteed order: block 17 may run before block 0, or both may run at the same time on different SMs. So block 0 cannot prepare data for block 1 within the same launch.
+</p>
+
 <div class="note-box">
   <div class="note-box-title">The One Exception: Global Memory</div>
   If you really need two blocks to share data, you can have one block write to a global memory location and (in a later kernel launch) a second block read from the same location. But this requires crossing the slow DRAM, and you usually need a separate kernel launch to get a correct ordering. The lesson: design your blocks to be independent whenever possible.
@@ -488,7 +487,7 @@ Each SM has enough physical register space to hold the complete state of <em>man
 </p>
 
 <p>
-In each cycle, the SM's hardware scheduler looks at all resident warps and asks: "which warps have an instruction ready to issue right now?" (A warp whose last instruction was a memory load might still be waiting for the data to arrive.) Of the ready warps, the scheduler picks one and runs its next instruction. On the next cycle it might pick a different warp.
+In each cycle, the SM's hardware scheduler looks at all resident warps and asks: "which warps have an instruction ready to issue right now?" (A warp whose last instruction was a memory load might still be waiting for the data to arrive.) Of the ready warps, the scheduler picks one and runs its next instruction. On the next cycle it might pick a different warp. Because every warp's registers stay in place, switching costs nothing; this is called <strong>zero-overhead warp scheduling</strong>.
 </p>
 
 <div class="diagram">
@@ -562,15 +561,6 @@ In each cycle, the SM's hardware scheduler looks at all resident warps and asks:
   <div class="diagram-caption">Figure 9.1 — Warp scheduling. The scheduler sees all resident warps, picks a ready one each cycle, and issues one of its instructions. The stalled warps don't go anywhere — they just don't get picked that cycle. This is nothing like an OS context switch.</div>
 </div>
 
-<div class="myth-box">
-  <div class="myth-title">Myth</div>
-  "When the GPU runs out of threads to run, it pauses one warp and starts another, like a CPU switching between processes."
-</div>
-<div class="truth-box">
-  <div class="truth-title">Truth</div>
-  No warp is ever paused or resumed in the CPU-process sense. All resident warps live on the SM at the same time with all their registers intact. The scheduler just picks a different ready warp when the current one stalls. There is no state to save, so the switch is free — this is why it is called <strong>zero-overhead warp scheduling</strong>, and it is one of the GPU's architectural superpowers.
-</div>
-
 <div class="key-concept">
   <div class="key-concept-title">Why "Oversubscribe"?</div>
   <p>This scheduling model is also the reason CUDA kernels work best when you launch <em>many more warps than there are execution units</em>. The hardware can only run a handful of warps per cycle, but having 48 warps resident per SM means that at any moment, several of them are likely to be ready. The waiting ones hide the latency of the active ones. This is called <strong>latency hiding through oversubscription</strong>, and it is why "just launch lots of threads" is good GPU advice.</p>
@@ -588,7 +578,7 @@ An A100, for example, has 108 SMs that each hold up to 2,048 threads, so at most
 </p>
 
 <p>
-<strong>Occupancy</strong> measures how full an SM is: resident warps divided by the most the SM can hold. An A100 SM holds 64 warps, so 48 resident warps is 75% occupancy. Higher occupancy gives the scheduler more warps to choose from, but it is a means, not a goal. Four per-SM limits decide it — how many blocks, threads, bytes of shared memory and registers one SM can hold — and every resident block uses up part of each.
+<strong>Occupancy</strong> measures how full an SM is: resident warps divided by the most the SM can hold. An A100 SM holds 64 warps, so 48 resident warps is 75% occupancy. Higher occupancy gives the scheduler more warps to choose from, but it is a means, not a goal. Four per-SM limits decide it — how many blocks, threads, bytes of shared memory and registers one SM can hold — and every resident block uses up part of each. That is why shared memory is not free: the more each block uses, the fewer blocks fit on an SM, so keep in it only data that threads actually reuse.
 </p>
 
 <!-- ================================================================== -->
@@ -657,46 +647,7 @@ Now look carefully at the "After read" row. <strong>Thread 0 read the values 20,
 </p>
 
 <!-- ================================================================== -->
-<h2>12. Common Misconceptions, Cleared Up</h2>
-
-<div class="myth-box">
-  <div class="myth-title">Misconception 1</div>
-  "Thread A reaches out to Thread B and pulls data from Thread B's local variables."
-</div>
-<div class="truth-box">
-  <div class="truth-title">Truth</div>
-  A thread cannot read another thread's variables directly. Within a block, threads communicate through <strong>shared memory</strong> (§6); within a warp, shuffle intrinsics such as <code>__shfl_sync</code> can also pass register values between threads.
-</div>
-
-<div class="myth-box">
-  <div class="myth-title">Misconception 2</div>
-  "Blocks run one at a time, so block 0 can set up data for block 1."
-</div>
-<div class="truth-box">
-  <div class="truth-title">Truth</div>
-  Blocks run in an undefined order. Block 17 might run before block 0, and both might be running simultaneously on different SMs. You cannot rely on any ordering. If two blocks need to communicate, you must use global memory and separate kernel launches.
-</div>
-
-<div class="myth-box">
-  <div class="myth-title">Misconception 3</div>
-  "I should put as many values as possible into shared memory because it's fast."
-</div>
-<div class="truth-box">
-  <div class="truth-title">Truth</div>
-  Shared memory is a limited resource (16 KB to 228 KB per SM, depending on the architecture). If a block uses too much of it, fewer blocks can run concurrently on an SM, hurting occupancy. Use shared memory only for data that is actually reused across threads.
-</div>
-
-<div class="myth-box">
-  <div class="myth-title">Misconception 4</div>
-  "__syncthreads() syncs all the threads in the kernel."
-</div>
-<div class="truth-box">
-  <div class="truth-title">Truth</div>
-  <code>__syncthreads()</code> only syncs threads <em>within one block</em>. In an ordinary launch there is no barrier across all blocks (§7 names the advanced exception). If you need every thread in the grid to finish before the next step starts, split your work into two kernel launches — the implicit boundary between kernels is the global barrier.
-</div>
-
-<!-- ================================================================== -->
-<h2>13. Summary</h2>
+<h2>12. Key Takeaways</h2>
 
 <p>
 Here is the mental model you now have:
@@ -726,7 +677,7 @@ The rest of the series builds on this model, in this order:
 
 <hr style="margin-top: 50px; border: none; border-top: 2px solid #333;"/>
 <p style="text-align: center; font-style: italic; color: #666; margin-top: 20px;">
-End of Primer — CUDA Foundations
+End of Chapter 1 — CUDA Foundations
 </p>
 
 <div>
@@ -735,7 +686,6 @@ End of Primer — CUDA Foundations
 <div id="ai-disclaimer-banner" style="margin:60px auto 40px;padding-top:20px;border-top:1px solid #ddd;max-width:880px;font-family:'Helvetica Neue',Arial,sans-serif;font-size:10.5pt;color:#555;line-height:1.6">
   <strong style="color:#333">About this page.</strong>
   The prose here was <em>written using AI</em>. The questions, the learning path, and the decisions about what to include are mine &mdash; I wanted to learn CUDA properly and used AI to help me turn my scratch notes into readable chapters. Please cross-reference with authoritative sources (<a href="https://docs.nvidia.com/cuda/" style="color:#0066cc">NVIDIA CUDA Programming Guide</a>, the <em>Programming Massively Parallel Processors</em> textbook, etc.) before relying on anything here for production work.
-  &nbsp;&middot;&nbsp;
 </div>
 </body>
 </html>

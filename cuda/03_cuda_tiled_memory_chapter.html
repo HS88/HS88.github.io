@@ -2,17 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>Chapter: Tiled Shared-Memory Kernels in CUDA — A Complete Guide</title>
+<title>Chapter 3: Tiled Shared-Memory Kernels — CUDA Learning Notes</title>
 <link rel="stylesheet" href="cuda.css">
 </head>
 <body>
 
+<div class="chapter-number">Chapter 3 of 5</div>
 <h1>Tiled Shared-Memory Kernels in CUDA</h1>
-
-<div class="epigraph">
-  attainable performance &nbsp;&le;&nbsp; min( peak compute, &nbsp; peak memory bandwidth &times; arithmetic intensity )
-  <div class="epigraph-author">— the Roofline model (Williams, Waterman, &amp; Patterson, <em>CACM</em>, 2009)</div>
-</div>
 
 <p>
 GPU memory is organized in a hierarchy: global memory is large (gigabytes) but slow (hundreds of cycles per access), while shared memory is small (tens of KB per SM) but fast (tens of cycles). Tiling stages reused data from global into shared memory &mdash; <strong>load once from the slow tier, reuse many times from the fast tier.</strong>
@@ -747,7 +743,7 @@ The first barrier — after the load — is obvious: we must not start reading s
 </p>
 
 <p>
-The second barrier — at the end of the compute step, before the next phase overwrites shared memory — is less obvious but equally necessary. Suppose we skip it. Thread (0,0) finishes its 2 multiply-adds quickly and jumps to the next iteration of the outer loop. It starts <em>overwriting</em> <code>As</code> and <code>Bs</code> with phase-1 data. Meanwhile, thread (1,1), which was a bit slower, is still reading <code>As[1,1]</code> from phase 0. The result: a race condition and silently wrong answers.
+The second barrier — at the end of the compute step, before the next phase overwrites shared memory — is less obvious but equally necessary. Suppose we skip it. Thread (0,0) finishes its 2 multiply-adds quickly and jumps to the next iteration of the outer loop. It starts <em>overwriting</em> <code>As</code> and <code>Bs</code> with phase-1 data. Meanwhile, thread (0,1), which was a bit slower, still needs <code>As[0,0]</code> from phase 0, and thread (0,0) has just overwritten it with A02. Thread (0,1) adds A02·B01 where it should add A00·B01: a race condition and a silently wrong answer.
 </p>
 
 <!-- ================================================================== -->
@@ -851,7 +847,13 @@ In other words, tiling divides global memory traffic by exactly the tile size <e
 </div>
 
 <p>
-The epigraph at the top of the chapter is the Roofline model's central inequality. Rearranged, it tells you where the crossover happens. The arithmetic intensity at which the two ceilings meet is called the GPU's <strong>ridge point</strong>:
+The Roofline model (Williams, Waterman and Patterson, <em>Communications of the ACM</em>, 2009) bounds a kernel's speed by two ceilings:
+</p>
+
+<pre>attainable performance  &le;  min( peak compute,  peak memory bandwidth &times; arithmetic intensity )</pre>
+
+<p>
+The arithmetic intensity at which the two ceilings meet is called the GPU's <strong>ridge point</strong>:
 </p>
 
 <pre>ridge point = peak compute (FLOP/s) &divide; peak bandwidth (bytes/s)</pre>
@@ -1075,12 +1077,12 @@ Pick <em>N</em> = TILE so there is exactly one phase. Add <code>printf()</code> 
 </ol>
 
 <p>
-Real launches also have fewer blocks than output tiles. The next chapter, <a href="04_cuda_combined_example_chapter.html"><em>Worked Example</em></a>, adds a grid-stride loop over tiles to this kernel and traces it by hand, partial tiles included.
+This kernel still launches one block per output tile, so its grid grows with the matrix — the coupling that <a href="02_cuda_grid_stride_chapter.html"><em>Grid-Stride Loops</em></a> removed. The next chapter, <a href="04_cuda_combined_example_chapter.html"><em>Worked Example</em></a>, adds a block-level grid-stride loop over tiles and traces the combined kernel by hand, partial tiles included.
 </p>
 
 <hr style="margin-top: 50px; border: none; border-top: 2px solid #333;"/>
 <p style="text-align: center; font-style: italic; color: #666; margin-top: 20px;">
-End of Chapter — Tiled Shared-Memory Kernels in CUDA
+End of Chapter 3 — Tiled Shared-Memory Kernels
 </p>
 
 <div>
@@ -1089,7 +1091,6 @@ End of Chapter — Tiled Shared-Memory Kernels in CUDA
 <div id="ai-disclaimer-banner" style="margin:60px auto 40px;padding-top:20px;border-top:1px solid #ddd;max-width:880px;font-family:'Helvetica Neue',Arial,sans-serif;font-size:10.5pt;color:#555;line-height:1.6">
   <strong style="color:#333">About this page.</strong>
   The prose here was <em>written using AI</em>. The questions, the learning path, and the decisions about what to include are mine &mdash; I wanted to learn CUDA properly and used AI to help me turn my scratch notes into readable chapters. Please cross-reference with authoritative sources (<a href="https://docs.nvidia.com/cuda/" style="color:#0066cc">NVIDIA CUDA Programming Guide</a>, the <em>Programming Massively Parallel Processors</em> textbook, etc.) before relying on anything here for production work.
-  &nbsp;&middot;&nbsp;
 </div>
 </body>
 </html>
