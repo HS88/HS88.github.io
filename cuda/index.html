@@ -121,7 +121,7 @@
 <ol class="chapter-list">
   <li>
     <a href="01_cuda_foundations_primer.html">Foundations Primer &mdash; A Beginner's Mental Model</a>
-    <span class="chap-desc">What a thread, block, and grid actually are. Who can see which memory. How threads cooperate without touching each other. Warps and "zero-overhead scheduling." The myths every beginner holds.</span>
+    <span class="chap-desc">What a thread, block, and grid actually are. Who can see which memory. How threads cooperate without touching each other. Warps and "zero-overhead scheduling." Launched vs. resident blocks, and occupancy.</span>
   </li>
   <li>
     <a href="02_cuda_grid_stride_chapter.html">Grid-Stride Loops &mdash; Handling Data Bigger Than Your Threads</a>
@@ -132,12 +132,8 @@
     <span class="chap-desc">The technique that cuts global-memory traffic by a factor of TILE. Cooperative loads, the two-barrier dance, boundary handling, and the arithmetic of why it works.</span>
   </li>
   <li>
-    <a href="04_cuda_combined_example_chapter.html">Worked Example &mdash; Tiled + Strided Matmul on GT200</a>
-    <span class="chap-desc">A hand-traced 5&times;4 &times; 4&times;7 matrix multiply on a real (vintage) GPU, with every edge case: partial tiles, zero padding, grid-stride wrap-around. The numbers you can verify with pencil and paper.</span>
-  </li>
-  <li>
-    <a href="05_cuda_tiled_matmul_animation.html">Interactive Animation &mdash; Watch It Run</a>
-    <span class="chap-desc">An HTML+SVG animation of the combined pattern with sliders for M, K, N, TILE, grid size, and speed. Click any output tile, step through phases, see the barrier synchronize threads in real time.</span>
+    <a href="04_cuda_combined_example_chapter.html">Worked Example &mdash; Tiled + Grid-Stride Matmul, Traced by Hand</a>
+    <span class="chap-desc">A hand-traced 5&times;4 &times; 4&times;7 matrix multiply with every edge case: partial tiles, zero padding, grid-stride wrap-around. The numbers you can verify with pencil and paper.</span>
   </li>
   <li>
     <a href="06_cuda_launch_design_chapter.html">Launch Design Process &mdash; Picking Grid, Block, and Tile from Hardware</a>
@@ -147,7 +143,7 @@
 
 <div class="ai-notice">
   <strong>About these chapters.</strong>
-  The prose here was <em>written by AI</em> (Claude). The questions, the learning path, and the decisions about what to include are mine &mdash; I wanted to learn CUDA properly and used AI to help me turn my scratch notes into readable chapters. Please cross-reference with authoritative sources (<a href="https://docs.nvidia.com/cuda/">NVIDIA CUDA Programming Guide</a>, the <em>Programming Massively Parallel Processors</em> textbook, etc.) before relying on anything here for production work.
+  The prose here was <em>written using AI</em>. The questions, the learning path, and the decisions about what to include are mine &mdash; I wanted to learn CUDA properly and used AI to help me turn my scratch notes into readable chapters. Please cross-reference with authoritative sources (<a href="https://docs.nvidia.com/cuda/">NVIDIA CUDA Programming Guide</a>, the <em>Programming Massively Parallel Processors</em> textbook, etc.) before relying on anything here for production work.
 </div>
 
 <div class="footer">

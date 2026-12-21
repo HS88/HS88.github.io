@@ -2,250 +2,44 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>Primer: CUDA Foundations — A Beginner's Mental Model</title>
-<style>
-  @page {
-    size: A4;
-    margin: 2.5cm 2cm;
-  }
-  body {
-    font-family: 'Georgia', 'Times New Roman', serif;
-    font-size: 12pt;
-    line-height: 1.7;
-    color: #1a1a1a;
-    max-width: 800px;
-    margin: 0 auto;
-    padding: 40px 30px;
-    background: #fff;
-  }
-  h1 {
-    font-size: 26pt;
-    margin-top: 5px;
-    margin-bottom: 30px;
-    color: #111;
-    border-bottom: 1px solid #999;
-    padding-bottom: 15px;
-  }
-  h2 {
-    font-size: 18pt;
-    margin-top: 40px;
-    margin-bottom: 15px;
-    color: #222;
-    border-left: 4px solid #0066cc;
-    padding-left: 12px;
-  }
-  h3 {
-    font-size: 14pt;
-    margin-top: 30px;
-    margin-bottom: 10px;
-    color: #333;
-  }
-  p { text-align: justify; margin-bottom: 12px; }
-  pre {
-    background: #f5f5f0;
-    border: 1px solid #ddd;
-    border-left: 4px solid #0066cc;
-    padding: 15px 20px;
-    font-family: 'Courier New', monospace;
-    font-size: 10pt;
-    line-height: 1.5;
-    overflow-x: auto;
-    margin: 20px 0;
-    border-radius: 3px;
-  }
-  code {
-    font-family: 'Courier New', monospace;
-    font-size: 10pt;
-    background: #f0f0eb;
-    padding: 1px 4px;
-    border-radius: 2px;
-  }
-  .diagram {
-    margin: 25px auto;
-    padding: 20px;
-    text-align: center;
-    page-break-inside: avoid;
-  }
-  .diagram-caption {
-    font-style: italic;
-    font-size: 10pt;
-    color: #555;
-    margin-top: 8px;
-    text-align: center;
-  }
-  .diagram svg { max-width: 100%; }
-  .key-concept {
-    background: #e8f4f8;
-    border: 2px solid #0066cc;
-    border-radius: 6px;
-    padding: 18px 22px;
-    margin: 25px 0;
-    page-break-inside: avoid;
-  }
-  .key-concept-title {
-    font-weight: bold;
-    color: #0066cc;
-    font-size: 11pt;
-    margin-bottom: 8px;
-    text-transform: uppercase;
-    letter-spacing: 1px;
-  }
-  .note-box {
-    background: #fff8e1;
-    border: 1px solid #f0c040;
-    border-left: 4px solid #f0a000;
-    border-radius: 3px;
-    padding: 15px 20px;
-    margin: 20px 0;
-    page-break-inside: avoid;
-  }
-  .note-box-title {
-    font-weight: bold;
-    color: #b37700;
-    margin-bottom: 5px;
-  }
-  .analogy {
-    background: #f0fff0;
-    border: 1px solid #7cb97c;
-    border-left: 4px solid #2e8b2e;
-    border-radius: 3px;
-    padding: 15px 20px;
-    margin: 20px 0;
-    page-break-inside: avoid;
-  }
-  .analogy-title {
-    font-weight: bold;
-    color: #2e8b2e;
-    margin-bottom: 5px;
-  }
-  .myth-box {
-    background: #fdecea;
-    border: 1px solid #f1a9a0;
-    border-left: 4px solid #c0392b;
-    border-radius: 3px;
-    padding: 14px 20px;
-    margin: 18px 0;
-  }
-  .myth-title {
-    font-weight: bold;
-    color: #c0392b;
-    margin-bottom: 4px;
-  }
-  .truth-box {
-    background: #e8f5e9;
-    border: 1px solid #a5d6a7;
-    border-left: 4px solid #2e7d32;
-    border-radius: 3px;
-    padding: 14px 20px;
-    margin: 8px 0 20px 0;
-  }
-  .truth-title {
-    font-weight: bold;
-    color: #2e7d32;
-    margin-bottom: 4px;
-  }
-  table {
-    border-collapse: collapse;
-    width: 100%;
-    margin: 20px 0;
-    font-size: 10.5pt;
-  }
-  th, td {
-    border: 1px solid #ccc;
-    padding: 8px 12px;
-    text-align: left;
-  }
-  th {
-    background: #e0e8f0;
-    font-weight: bold;
-    color: #333;
-    text-align: center;
-  }
-  tr:nth-child(even) { background: #f8f8f5; }
-  ol, ul { margin-bottom: 15px; padding-left: 30px; }
-  li { margin-bottom: 6px; }
-  .epigraph {
-    font-style: italic;
-    color: #555;
-    border-left: 3px solid #aaa;
-    padding-left: 15px;
-    margin: 30px 40px;
-    font-size: 11pt;
-    line-height: 1.6;
-  }
-  .epigraph-author {
-    text-align: right;
-    font-size: 10pt;
-    color: #777;
-  }
-  .toc {
-    background: #fafafa;
-    border: 1px solid #ddd;
-    padding: 20px 30px;
-    margin: 30px 0;
-    border-radius: 5px;
-  }
-  .toc h3 {
-    margin-top: 0;
-    color: #333;
-    border-bottom: 1px solid #ddd;
-    padding-bottom: 8px;
-  }
-  .toc ol {
-    list-style: none;
-    counter-reset: toc;
-    padding-left: 0;
-  }
-  .toc > ol > li {
-    counter-increment: toc;
-    margin-bottom: 4px;
-  }
-  .toc > ol > li::before {
-    content: counter(toc) ". ";
-    font-weight: bold;
-    color: #0066cc;
-  }
-  .page-break { page-break-before: always; }
-</style>
+<title>Chapter 1: CUDA Foundations — CUDA Learning Notes</title>
+<link rel="stylesheet" href="cuda.css">
 </head>
 <body>
 
+<div class="chapter-number">Chapter 1 of 5</div>
 <h1>CUDA Foundations: A Beginner's Mental Model</h1>
 
-<div class="epigraph">
-  "Before you can learn the fancy tricks, you need to know what the pieces are and where they live. This primer is for anyone who has read a CUDA kernel and thought: wait, how does that even work?"
-  <div class="epigraph-author">— Why this document exists</div>
-</div>
-
 <p>
-This primer answers three questions that trip up almost every CUDA beginner:
+This primer answers four questions that trip up almost every CUDA beginner:
 </p>
 
 <ol>
-  <li>When a kernel runs, <strong>who can see what</strong>? Which variables are private to one thread, which are shared, which are visible everywhere?</li>
+  <li>How is a kernel's work split up, and how does each thread know <strong>which piece of the data is its own</strong>?</li>
+  <li>When a kernel runs, <strong>who can see what</strong>? Which variables are private to one thread, which are shared, which are visible everywhere — and how fast is each kind of memory?</li>
   <li>When we say "the threads cooperate," what is physically happening? How can one thread get data that <em>another</em> thread wrote?</li>
-  <li>How does the GPU actually schedule all those thousands of threads? Does it "context switch" like an operating system?</li>
+  <li>How does the GPU actually schedule all those thousands of threads? Does it "context switch" like an operating system, and how many threads can it hold at once?</li>
 </ol>
 
 <p>
-Once these three questions click, everything in the other chapters — grid-stride loops, shared-memory tiling, cooperative loads, boundary padding — becomes obvious. Read this primer first, then go back to the other chapters.
+Once these four click, the rest of the series — grid-stride loops, shared-memory tiling, a worked example and launch design — builds directly on them.
 </p>
 
 <div class="toc">
-  <h3>Contents of This Primer</h3>
+  <h3>Contents of This Chapter</h3>
   <ol>
     <li>The Three Scales: Grid, Block, Thread</li>
     <li>What Each Thread Owns For Itself</li>
     <li>What Threads in the Same Block Share</li>
     <li>What Everybody Shares (Global Memory)</li>
-    <li>The Visibility Table — Who Can See What</li>
-    <li>How Threads "Talk" — The Whiteboard Mechanism</li>
+    <li>The Memory Hierarchy — Who Can See What, and How Fast</li>
+    <li>How Threads Talk</li>
     <li>Why Threads in Different Blocks Can't Talk</li>
     <li>Warps — How the GPU Really Runs 32 Threads at a Time</li>
-    <li>"Context Switching" — It's Not What You Think</li>
-    <li>A Tiny Cooperative Example You Can Trace in 30 Seconds</li>
-    <li>Common Misconceptions, Cleared Up</li>
-    <li>Now You're Ready</li>
+    <li>Context Switching</li>
+    <li>Launched vs. Resident — and Occupancy</li>
+    <li>A Tiny Cooperative Example</li>
+    <li>Key Takeaways</li>
   </ol>
 </div>
 
@@ -258,90 +52,57 @@ A CUDA kernel launch creates a huge collection of lightweight "workers." To keep
 
 <ol>
   <li><strong>Thread</strong> — a single worker. It runs the kernel code once, start to finish. It has its own small set of private variables (registers) and its own unique ID.</li>
-  <li><strong>Block</strong> — a group of threads (up to 1,024 of them) that run together on the same hardware unit (an "SM"). Threads in the same block can <em>cooperate</em>: they can share a small, fast scratchpad and they can wait for each other at barriers.</li>
+  <li><strong>Block</strong> — a group of threads (up to 1,024 of them) that run together on the same hardware unit, a <strong>streaming multiprocessor</strong> (SM). Threads in the same block can <em>cooperate</em>: they can share a small, fast scratchpad and they can wait for each other at barriers.</li>
   <li><strong>Grid</strong> — the entire collection of blocks that one kernel launch creates. There can be millions of blocks in a grid. Blocks in the same grid cannot talk to each other during the kernel.</li>
 </ol>
 
-<div class="analogy">
-  <div class="analogy-title">Analogy: A Big Office Building</div>
-  Think of the whole kernel launch as an <strong>office building</strong> (grid). The building has many <strong>meeting rooms</strong> (blocks). Each meeting room contains a few <strong>employees</strong> (threads). Employees in the same room can talk to each other, write on the room's whiteboard, and agree to pause together. Employees in <em>different</em> rooms cannot hear each other, cannot see each other's whiteboards, and cannot coordinate in real time. The only way for one room to send a message to another room is to write it down on the shared company intranet — slow, visible to everyone, no privacy.
-</div>
+<p>
+An SM is one of the GPU's processing units, with its own registers, shared memory and warp schedulers (§8–§9). A GPU has from tens to more than a hundred of them — an A100 has 108 — and each SM runs threads from several blocks at once.
+</p>
 
-<div class="diagram">
-  <svg width="720" height="290" viewBox="0 0 720 290">
-    <text x="360" y="22" text-anchor="middle" font-size="15" font-weight="bold" fill="#333">The Three Scales</text>
+<p>
+Blocks and grids can be shaped in one, two or three dimensions — a line, a rectangle or a box of threads — to match the shape of the data. Inside the kernel, four built-in variables tell each thread where it sits:
+</p>
 
-    <!-- Grid (outer box) -->
-    <rect x="30" y="40" width="660" height="230" rx="8" fill="#f0f7ff" stroke="#3366aa" stroke-width="2"/>
-    <text x="50" y="62" font-size="13" font-weight="bold" fill="#3366aa">Grid  —  one per kernel launch, millions of blocks possible</text>
+<table>
+  <tr>
+    <th>Variable</th>
+    <th>Type</th>
+    <th>Meaning</th>
+  </tr>
+  <tr>
+    <td><code>threadIdx.x/y/z</code></td>
+    <td><code>uint3</code></td>
+    <td>This thread's position <em>within its block</em></td>
+  </tr>
+  <tr>
+    <td><code>blockIdx.x/y/z</code></td>
+    <td><code>uint3</code></td>
+    <td>This block's position <em>within the grid</em></td>
+  </tr>
+  <tr>
+    <td><code>blockDim.x/y/z</code></td>
+    <td><code>dim3</code></td>
+    <td>The size of each block (number of threads per block in each dimension)</td>
+  </tr>
+  <tr>
+    <td><code>gridDim.x/y/z</code></td>
+    <td><code>dim3</code></td>
+    <td>The size of the grid (number of blocks in each dimension)</td>
+  </tr>
+</table>
 
-    <!-- Three blocks inside -->
-    <g>
-      <!-- Block 1 -->
-      <rect x="55" y="80" width="195" height="170" rx="6" fill="#fff3e0" stroke="#e67700" stroke-width="2"/>
-      <text x="152" y="102" text-anchor="middle" font-size="11" font-weight="bold" fill="#e67700">Block</text>
+<p>
+Together they give each thread a unique <strong>global index</strong>, which it uses to pick its share of the data. In one dimension:
+</p>
 
-      <!-- Threads -->
-      <g>
-        <circle cx="90" cy="130" r="14" fill="#a5d6a7" stroke="#2e7d32" stroke-width="1.5"/>
-        <text x="90" y="134" text-anchor="middle" font-size="8" fill="#1b5e20" font-weight="bold">T0</text>
-        <circle cx="130" cy="130" r="14" fill="#a5d6a7" stroke="#2e7d32" stroke-width="1.5"/>
-        <text x="130" y="134" text-anchor="middle" font-size="8" fill="#1b5e20" font-weight="bold">T1</text>
-        <circle cx="170" cy="130" r="14" fill="#a5d6a7" stroke="#2e7d32" stroke-width="1.5"/>
-        <text x="170" y="134" text-anchor="middle" font-size="8" fill="#1b5e20" font-weight="bold">T2</text>
-        <circle cx="210" cy="130" r="14" fill="#a5d6a7" stroke="#2e7d32" stroke-width="1.5"/>
-        <text x="210" y="134" text-anchor="middle" font-size="8" fill="#1b5e20" font-weight="bold">T3</text>
-      </g>
+<pre>
+int i = blockIdx.x * blockDim.x + threadIdx.x;
+</pre>
 
-      <!-- Whiteboard (shared memory) -->
-      <rect x="70" y="170" width="165" height="30" rx="3" fill="#e1f5fe" stroke="#0288d1" stroke-width="1.5" stroke-dasharray="4,2"/>
-      <text x="152" y="189" text-anchor="middle" font-size="9" fill="#01579b" font-weight="bold">shared whiteboard</text>
-
-      <!-- Barrier -->
-      <text x="152" y="220" text-anchor="middle" font-size="9" fill="#555" font-style="italic">can sync + share data</text>
-      <text x="152" y="235" text-anchor="middle" font-size="9" fill="#555" font-style="italic">with its 3 roommates</text>
-    </g>
-
-    <g transform="translate(205, 0)">
-      <rect x="55" y="80" width="195" height="170" rx="6" fill="#fff3e0" stroke="#e67700" stroke-width="2"/>
-      <text x="152" y="102" text-anchor="middle" font-size="11" font-weight="bold" fill="#e67700">Block</text>
-      <g>
-        <circle cx="90" cy="130" r="14" fill="#90caf9" stroke="#1565c0" stroke-width="1.5"/>
-        <text x="90" y="134" text-anchor="middle" font-size="8" fill="#0d47a1" font-weight="bold">T0</text>
-        <circle cx="130" cy="130" r="14" fill="#90caf9" stroke="#1565c0" stroke-width="1.5"/>
-        <text x="130" y="134" text-anchor="middle" font-size="8" fill="#0d47a1" font-weight="bold">T1</text>
-        <circle cx="170" cy="130" r="14" fill="#90caf9" stroke="#1565c0" stroke-width="1.5"/>
-        <text x="170" y="134" text-anchor="middle" font-size="8" fill="#0d47a1" font-weight="bold">T2</text>
-        <circle cx="210" cy="130" r="14" fill="#90caf9" stroke="#1565c0" stroke-width="1.5"/>
-        <text x="210" y="134" text-anchor="middle" font-size="8" fill="#0d47a1" font-weight="bold">T3</text>
-      </g>
-      <rect x="70" y="170" width="165" height="30" rx="3" fill="#e1f5fe" stroke="#0288d1" stroke-width="1.5" stroke-dasharray="4,2"/>
-      <text x="152" y="189" text-anchor="middle" font-size="9" fill="#01579b" font-weight="bold">shared whiteboard</text>
-      <text x="152" y="220" text-anchor="middle" font-size="9" fill="#555" font-style="italic">its OWN whiteboard</text>
-      <text x="152" y="235" text-anchor="middle" font-size="9" fill="#555" font-style="italic">(not the same one!)</text>
-    </g>
-
-    <g transform="translate(410, 0)">
-      <rect x="55" y="80" width="195" height="170" rx="6" fill="#fff3e0" stroke="#e67700" stroke-width="2"/>
-      <text x="152" y="102" text-anchor="middle" font-size="11" font-weight="bold" fill="#e67700">Block</text>
-      <g>
-        <circle cx="90" cy="130" r="14" fill="#ce93d8" stroke="#7b1fa2" stroke-width="1.5"/>
-        <text x="90" y="134" text-anchor="middle" font-size="8" fill="#4a148c" font-weight="bold">T0</text>
-        <circle cx="130" cy="130" r="14" fill="#ce93d8" stroke="#7b1fa2" stroke-width="1.5"/>
-        <text x="130" y="134" text-anchor="middle" font-size="8" fill="#4a148c" font-weight="bold">T1</text>
-        <circle cx="170" cy="130" r="14" fill="#ce93d8" stroke="#7b1fa2" stroke-width="1.5"/>
-        <text x="170" y="134" text-anchor="middle" font-size="8" fill="#4a148c" font-weight="bold">T2</text>
-        <circle cx="210" cy="130" r="14" fill="#ce93d8" stroke="#7b1fa2" stroke-width="1.5"/>
-        <text x="210" y="134" text-anchor="middle" font-size="8" fill="#4a148c" font-weight="bold">T3</text>
-      </g>
-      <rect x="70" y="170" width="165" height="30" rx="3" fill="#e1f5fe" stroke="#0288d1" stroke-width="1.5" stroke-dasharray="4,2"/>
-      <text x="152" y="189" text-anchor="middle" font-size="9" fill="#01579b" font-weight="bold">shared whiteboard</text>
-      <text x="152" y="220" text-anchor="middle" font-size="9" fill="#555" font-style="italic">this room can't hear</text>
-      <text x="152" y="235" text-anchor="middle" font-size="9" fill="#555" font-style="italic">the others either</text>
-    </g>
-  </svg>
-  <div class="diagram-caption">Figure 1.1 — Three meeting rooms (blocks) in the same office building (grid). Each room has four employees (threads) and its own private whiteboard. The three whiteboards are completely separate pieces of physical material.</div>
-</div>
+<p>
+With 256 threads per block, thread 5 of block 2 gets <code>i = 2 × 256 + 5 = 517</code>. The next chapter, <em>Grid-Stride Loops</em>, starts from this formula.
+</p>
 
 <!-- ================================================================== -->
 <h2>2. What Each Thread Owns For Itself</h2>
@@ -358,11 +119,6 @@ float sum = 0.0f;
 <p>
 …the variables <code>i</code> and <code>sum</code> live in registers. <strong>Every thread gets its own copy</strong>. If 1,024 threads run this code, there are 1,024 completely separate <code>sum</code> variables on the chip at the same time.
 </p>
-
-<div class="note-box">
-  <div class="note-box-title">Why This Matters</div>
-  Think about what this means for the tiled matmul kernel. Each thread had its own <code>float sum</code> accumulator. All four threads in the block were updating <em>their own</em> sum independently; none of them was writing to any other thread's sum. That's why no barriers or locks were needed for the accumulator.
-</div>
 
 <!-- ================================================================== -->
 <h2>3. What Threads in the Same Block Share</h2>
@@ -397,14 +153,62 @@ Then there is <strong>global memory</strong> — the big DRAM chips soldered to 
 </p>
 
 <p>
-The trade-off: global memory is <em>slow</em>. 20× to 40× slower than shared memory. This is exactly the bottleneck that the tiling chapter addressed.
+The trade-off: global memory is <em>slow</em>. 20× to 40× slower than shared memory. This is exactly the bottleneck that <em>Tiled Shared-Memory Kernels</em> attacks.
 </p>
 
 <!-- ================================================================== -->
-<h2>5. The Visibility Table — Who Can See What</h2>
+<h2>5. The Memory Hierarchy — Who Can See What, and How Fast</h2>
 
 <p>
-Here is the most important table in this primer. Memorize this and half of CUDA becomes obvious.
+Figure 5.1 puts these memories in one picture, with their sizes and latencies. It adds one level you never program directly: the <strong>L2 cache</strong>, a few megabytes shared by all SMs, which keeps recently used global-memory data closer to the SMs. Shared memory and the SM's L1 cache are carved from the same on-chip SRAM, hence the "Shared Memory / L1" label.
+</p>
+
+<div class="diagram">
+  <svg width="720" height="340" viewBox="0 0 720 340">
+    <text x="360" y="22" text-anchor="middle" font-size="15" font-weight="bold" fill="#333">The GPU Memory Hierarchy</text>
+
+    <!-- Pyramid, widest at bottom = largest/slowest -->
+    <!-- Global memory -->
+    <polygon points="60,290 660,290 600,240 120,240" fill="#ffcdd2" stroke="#c62828" stroke-width="2"/>
+    <text x="360" y="272" text-anchor="middle" font-size="13" font-weight="bold" fill="#b71c1c">Global Memory (DRAM)</text>
+    <text x="360" y="286" text-anchor="middle" font-size="9" fill="#555">several GB &nbsp;·&nbsp; ~400–800 cycles &nbsp;·&nbsp; visible to all threads</text>
+
+    <!-- L2 cache -->
+    <polygon points="120,240 600,240 540,190 180,190" fill="#ffe0b2" stroke="#e65100" stroke-width="2"/>
+    <text x="360" y="220" text-anchor="middle" font-size="12" font-weight="bold" fill="#bf360c">L2 Cache</text>
+    <text x="360" y="234" text-anchor="middle" font-size="9" fill="#555">few MB &nbsp;·&nbsp; ~200 cycles &nbsp;·&nbsp; shared across all SMs</text>
+
+    <!-- Shared memory / L1 -->
+    <polygon points="180,190 540,190 480,140 240,140" fill="#c8e6c8" stroke="#2e7d32" stroke-width="2"/>
+    <text x="360" y="170" text-anchor="middle" font-size="12" font-weight="bold" fill="#1b5e20">Shared Memory  /  L1</text>
+    <text x="360" y="184" text-anchor="middle" font-size="9" fill="#555">16–228 KB per SM &nbsp;·&nbsp; ~20–30 cycles &nbsp;·&nbsp; shared by one block</text>
+
+    <!-- Registers -->
+    <polygon points="240,140 480,140 420,90 300,90" fill="#bbdefb" stroke="#1565c0" stroke-width="2"/>
+    <text x="360" y="120" text-anchor="middle" font-size="12" font-weight="bold" fill="#0d47a1">Registers</text>
+    <text x="360" y="134" text-anchor="middle" font-size="9" fill="#555">64–256 KB per SM &nbsp;·&nbsp; 1 cycle &nbsp;·&nbsp; private</text>
+
+    <!-- Apex -->
+    <polygon points="300,90 420,90 360,55" fill="#fff" stroke="#999" stroke-width="1" stroke-dasharray="3,3"/>
+    <text x="360" y="78" text-anchor="middle" font-size="9" fill="#999">faster &amp; smaller</text>
+
+    <!-- Right side: speed vs capacity gradient arrows -->
+    <defs>
+      <marker id="arr_down" markerWidth="10" markerHeight="8" refX="10" refY="4" orient="auto">
+        <polygon points="0 0, 10 4, 0 8" fill="#555"/>
+      </marker>
+    </defs>
+    <line x1="685" y1="70" x2="685" y2="300" stroke="#555" stroke-width="1.5" marker-end="url(#arr_down)"/>
+    <text x="700" y="100" font-size="10" fill="#555" transform="rotate(90 700 100)">larger · slower · farther</text>
+
+    <!-- Left side: annotation -->
+    <text x="35" y="290" font-size="9" fill="#555" text-anchor="middle" transform="rotate(-90 35 290)">latency ↑</text>
+  </svg>
+  <div class="diagram-caption">Figure 5.1 — A rough picture of the GPU memory hierarchy. Each level trades size for speed. Global memory is roughly <em>twenty to forty times slower</em> than shared memory.</div>
+</div>
+
+<p>
+The table below shows the same picture from the code's side: where each kind of variable lives, who can see it and how long it lasts. It is worth coming back to as you work through the other chapters.
 </p>
 
 <table>
@@ -427,21 +231,21 @@ Here is the most important table in this primer. Memorize this and half of CUDA 
     <td>Shared memory</td>
     <td>Every thread in this one block</td>
     <td>Until the block finishes</td>
-    <td>Fast (~20 cycles)</td>
+    <td>Fast (~20–30 cycles)</td>
   </tr>
   <tr>
     <td><code>float* A</code> (kernel arg)</td>
     <td>Global memory (pointed to)</td>
     <td>Every thread in every block</td>
     <td>Until the host frees it</td>
-    <td>Slow (~500 cycles)</td>
+    <td>Slow (~400–800 cycles)</td>
   </tr>
   <tr>
     <td>Kernel arguments like <code>int M</code></td>
-    <td>Register (copied in at launch)</td>
+    <td>Constant memory (cached)</td>
     <td>Every thread (same value)</td>
-    <td>Until the thread finishes</td>
-    <td>Fastest</td>
+    <td>For the duration of the kernel</td>
+    <td>Fast (cached)</td>
   </tr>
   <tr>
     <td><code>threadIdx.x</code>, <code>blockIdx.x</code></td>
@@ -463,14 +267,10 @@ Here is the most important table in this primer. Memorize this and half of CUDA 
 </div>
 
 <!-- ================================================================== -->
-<h2>6. How Threads "Talk" — The Whiteboard Mechanism</h2>
+<h2>6. How Threads Talk</h2>
 
 <p>
-This is the question that probably confused you: <em>"How can thread A inside one block get data that thread B produced, while A is computing its dot product?"</em>
-</p>
-
-<p>
-The crucial thing to understand is that <strong>thread A never reaches into thread B</strong>. Threads do not have access to each other's registers. They do not call each other. They do not pass messages directly.
+The thing to note is that <strong>thread A never reaches into thread B</strong>. Threads do not have access to each other's registers. They do not call each other. They do not pass messages directly. (Within a warp — the group of 32 threads described in §8 — shuffle intrinsics such as <code>__shfl_sync</code> are the one exception: they pass a register value from one thread to another. These chapters don't use them.)
 </p>
 
 <p>
@@ -478,73 +278,7 @@ What they do is use a <strong>common piece of memory</strong> that both of them 
 </p>
 
 <div class="diagram">
-  <svg width="720" height="320" viewBox="0 0 720 320">
-    <text x="360" y="22" text-anchor="middle" font-size="15" font-weight="bold" fill="#333">How Thread A "Gets" Thread B's Data — The Three-Step Pattern</text>
-
-    <!-- Step 1: WRITE -->
-    <rect x="30" y="50" width="660" height="70" rx="6" fill="#fff8e1" stroke="#f0a000" stroke-width="2"/>
-    <text x="50" y="72" font-size="12" font-weight="bold" fill="#b37700">Step 1 — WRITE:  Each thread writes its own value into its own slot of shared memory.</text>
-
-    <!-- Threads and arrows writing to shared mem -->
-    <g>
-      <circle cx="110" cy="100" r="12" fill="#a5d6a7" stroke="#2e7d32" stroke-width="1.5"/>
-      <text x="110" y="104" text-anchor="middle" font-size="8" font-weight="bold">T0</text>
-      <circle cx="220" cy="100" r="12" fill="#a5d6a7" stroke="#2e7d32" stroke-width="1.5"/>
-      <text x="220" y="104" text-anchor="middle" font-size="8" font-weight="bold">T1</text>
-      <circle cx="330" cy="100" r="12" fill="#a5d6a7" stroke="#2e7d32" stroke-width="1.5"/>
-      <text x="330" y="104" text-anchor="middle" font-size="8" font-weight="bold">T2</text>
-      <circle cx="440" cy="100" r="12" fill="#a5d6a7" stroke="#2e7d32" stroke-width="1.5"/>
-      <text x="440" y="104" text-anchor="middle" font-size="8" font-weight="bold">T3</text>
-    </g>
-
-    <!-- Step 2: BARRIER -->
-    <rect x="30" y="135" width="660" height="40" rx="6" fill="#ffecb3" stroke="#f0a000" stroke-width="2"/>
-    <text x="360" y="160" text-anchor="middle" font-size="13" font-weight="bold" fill="#b37700">Step 2 — BARRIER:  __syncthreads()  —  everyone waits here until the WRITE phase is complete.</text>
-
-    <!-- Step 3: READ -->
-    <rect x="30" y="190" width="660" height="80" rx="6" fill="#e8f5e9" stroke="#2e7d32" stroke-width="2"/>
-    <text x="50" y="212" font-size="12" font-weight="bold" fill="#2e7d32">Step 3 — READ:  Any thread can now read ANY slot (including slots other threads wrote).</text>
-
-    <!-- Threads reading, with arrows going to multiple slots -->
-    <g>
-      <circle cx="110" cy="243" r="12" fill="#a5d6a7" stroke="#2e7d32" stroke-width="1.5"/>
-      <text x="110" y="247" text-anchor="middle" font-size="8" font-weight="bold">T0</text>
-      <circle cx="220" cy="243" r="12" fill="#a5d6a7" stroke="#2e7d32" stroke-width="1.5"/>
-      <text x="220" y="247" text-anchor="middle" font-size="8" font-weight="bold">T1</text>
-      <circle cx="330" cy="243" r="12" fill="#a5d6a7" stroke="#2e7d32" stroke-width="1.5"/>
-      <text x="330" y="247" text-anchor="middle" font-size="8" font-weight="bold">T2</text>
-      <circle cx="440" cy="243" r="12" fill="#a5d6a7" stroke="#2e7d32" stroke-width="1.5"/>
-      <text x="440" y="247" text-anchor="middle" font-size="8" font-weight="bold">T3</text>
-    </g>
-
-    <!-- Shared memory on the right throughout -->
-    <rect x="510" y="92" width="170" height="170" rx="5" fill="#e1f5fe" stroke="#0288d1" stroke-width="2"/>
-    <text x="595" y="110" text-anchor="middle" font-size="10" font-weight="bold" fill="#01579b">shared memory</text>
-    <text x="595" y="124" text-anchor="middle" font-size="8" fill="#01579b">(one per block)</text>
-
-    <!-- Four slots -->
-    <rect x="525" y="135" width="30" height="24" fill="#fff" stroke="#0288d1"/>
-    <text x="540" y="151" text-anchor="middle" font-size="9" font-family="Courier New">s[0]</text>
-    <rect x="565" y="135" width="30" height="24" fill="#fff" stroke="#0288d1"/>
-    <text x="580" y="151" text-anchor="middle" font-size="9" font-family="Courier New">s[1]</text>
-    <rect x="605" y="135" width="30" height="24" fill="#fff" stroke="#0288d1"/>
-    <text x="620" y="151" text-anchor="middle" font-size="9" font-family="Courier New">s[2]</text>
-    <rect x="645" y="135" width="30" height="24" fill="#fff" stroke="#0288d1"/>
-    <text x="660" y="151" text-anchor="middle" font-size="9" font-family="Courier New">s[3]</text>
-
-    <text x="595" y="180" text-anchor="middle" font-size="8" fill="#01579b">after WRITE phase:</text>
-    <rect x="525" y="187" width="30" height="24" fill="#c8e6c8" stroke="#0288d1"/>
-    <text x="540" y="203" text-anchor="middle" font-size="9" font-family="Courier New">42</text>
-    <rect x="565" y="187" width="30" height="24" fill="#c8e6c8" stroke="#0288d1"/>
-    <text x="580" y="203" text-anchor="middle" font-size="9" font-family="Courier New">17</text>
-    <rect x="605" y="187" width="30" height="24" fill="#c8e6c8" stroke="#0288d1"/>
-    <text x="620" y="203" text-anchor="middle" font-size="9" font-family="Courier New">99</text>
-    <rect x="645" y="187" width="30" height="24" fill="#c8e6c8" stroke="#0288d1"/>
-    <text x="660" y="203" text-anchor="middle" font-size="9" font-family="Courier New">33</text>
-
-    <text x="595" y="233" text-anchor="middle" font-size="8" fill="#01579b">all 4 slots filled — safe to read</text>
-
-    <!-- Arrows: Step 1 WRITE arrows -->
+  <svg width="720" height="464" viewBox="0 0 720 464">
     <defs>
       <marker id="arr_w" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
         <polygon points="0 0, 8 3, 0 6" fill="#b37700"/>
@@ -553,39 +287,103 @@ What they do is use a <strong>common piece of memory</strong> that both of them 
         <polygon points="0 0, 8 3, 0 6" fill="#2e7d32"/>
       </marker>
     </defs>
-    <line x1="122" y1="100" x2="525" y2="147" stroke="#b37700" stroke-width="1" marker-end="url(#arr_w)"/>
-    <line x1="232" y1="100" x2="565" y2="147" stroke="#b37700" stroke-width="1" marker-end="url(#arr_w)"/>
-    <line x1="342" y1="100" x2="605" y2="147" stroke="#b37700" stroke-width="1" marker-end="url(#arr_w)"/>
-    <line x1="452" y1="100" x2="645" y2="147" stroke="#b37700" stroke-width="1" marker-end="url(#arr_w)"/>
 
-    <!-- Step 3 READ arrows: T0 reads from ALL slots, for example -->
-    <line x1="525" y1="199" x2="122" y2="245" stroke="#2e7d32" stroke-width="1" marker-end="url(#arr_r)" stroke-dasharray="3,2"/>
-    <line x1="565" y1="199" x2="122" y2="245" stroke="#2e7d32" stroke-width="1" marker-end="url(#arr_r)" stroke-dasharray="3,2"/>
-    <line x1="605" y1="199" x2="122" y2="245" stroke="#2e7d32" stroke-width="1" marker-end="url(#arr_r)" stroke-dasharray="3,2"/>
-    <line x1="645" y1="199" x2="122" y2="245" stroke="#2e7d32" stroke-width="1" marker-end="url(#arr_r)" stroke-dasharray="3,2"/>
+    <text x="360" y="24" text-anchor="middle" font-size="15" font-weight="bold" fill="#333">How Thread A "Gets" Thread B's Data — The Three-Step Pattern</text>
 
-    <text x="120" y="290" text-anchor="middle" font-size="9" fill="#2e7d32" font-weight="bold">T0 can now read all 4 slots — including the ones T1, T2, T3 wrote.</text>
-    <text x="120" y="304" text-anchor="middle" font-size="8" fill="#555" font-style="italic">(T1, T2, T3 do the same thing in parallel. Not shown to avoid spaghetti.)</text>
+    <!-- Step 1: WRITE -->
+    <rect x="20" y="40" width="680" height="138" rx="6" fill="#fff8e1" stroke="#f0a000" stroke-width="2"/>
+    <text x="36" y="62" font-size="12" font-weight="bold" fill="#b37700">Step 1 — WRITE:  Each thread writes its own value into its own slot of shared memory.</text>
+
+    <g>
+      <circle cx="145" cy="92" r="12" fill="#a5d6a7" stroke="#2e7d32" stroke-width="1.5"/>
+      <text x="145" y="95" text-anchor="middle" font-size="8" font-weight="bold">T0</text>
+      <circle cx="235" cy="92" r="12" fill="#a5d6a7" stroke="#2e7d32" stroke-width="1.5"/>
+      <text x="235" y="95" text-anchor="middle" font-size="8" font-weight="bold">T1</text>
+      <circle cx="325" cy="92" r="12" fill="#a5d6a7" stroke="#2e7d32" stroke-width="1.5"/>
+      <text x="325" y="95" text-anchor="middle" font-size="8" font-weight="bold">T2</text>
+      <circle cx="415" cy="92" r="12" fill="#a5d6a7" stroke="#2e7d32" stroke-width="1.5"/>
+      <text x="415" y="95" text-anchor="middle" font-size="8" font-weight="bold">T3</text>
+    </g>
+
+    <rect x="90" y="122" width="380" height="44" rx="5" fill="#e1f5fe" stroke="#0288d1" stroke-width="2"/>
+    <rect x="115" y="132" width="60" height="24" fill="#fff" stroke="#0288d1"/>
+    <text x="145" y="148" text-anchor="middle" font-size="9" font-family="Courier New">s[0]</text>
+    <rect x="205" y="132" width="60" height="24" fill="#fff" stroke="#0288d1"/>
+    <text x="235" y="148" text-anchor="middle" font-size="9" font-family="Courier New">s[1]</text>
+    <rect x="295" y="132" width="60" height="24" fill="#fff" stroke="#0288d1"/>
+    <text x="325" y="148" text-anchor="middle" font-size="9" font-family="Courier New">s[2]</text>
+    <rect x="385" y="132" width="60" height="24" fill="#fff" stroke="#0288d1"/>
+    <text x="415" y="148" text-anchor="middle" font-size="9" font-family="Courier New">s[3]</text>
+    <text x="486" y="141" font-size="10" font-weight="bold" fill="#01579b">shared memory</text>
+    <text x="486" y="154" font-size="8" fill="#01579b">(one per block)</text>
+
+    <!-- Each thread writes only its own slot -->
+    <line x1="145" y1="106" x2="145" y2="132" stroke="#b37700" stroke-width="1" marker-end="url(#arr_w)"/>
+    <text x="151" y="118" font-size="9" font-family="Courier New" fill="#b37700">42</text>
+    <line x1="235" y1="106" x2="235" y2="132" stroke="#b37700" stroke-width="1" marker-end="url(#arr_w)"/>
+    <text x="241" y="118" font-size="9" font-family="Courier New" fill="#b37700">17</text>
+    <line x1="325" y1="106" x2="325" y2="132" stroke="#b37700" stroke-width="1" marker-end="url(#arr_w)"/>
+    <text x="331" y="118" font-size="9" font-family="Courier New" fill="#b37700">99</text>
+    <line x1="415" y1="106" x2="415" y2="132" stroke="#b37700" stroke-width="1" marker-end="url(#arr_w)"/>
+    <text x="421" y="118" font-size="9" font-family="Courier New" fill="#b37700">33</text>
+
+    <!-- Step 2: BARRIER -->
+    <rect x="20" y="190" width="680" height="50" rx="6" fill="#ffecb3" stroke="#f0a000" stroke-width="2"/>
+    <text x="360" y="210" text-anchor="middle" font-size="13" font-weight="bold" fill="#b37700">Step 2 — BARRIER:  __syncthreads()</text>
+    <text x="360" y="228" text-anchor="middle" font-size="12" fill="#b37700">everyone waits here until the WRITE phase is complete.</text>
+
+    <!-- Step 3: READ -->
+    <rect x="20" y="252" width="680" height="170" rx="6" fill="#e8f5e9" stroke="#2e7d32" stroke-width="2"/>
+    <text x="36" y="274" font-size="12" font-weight="bold" fill="#2e7d32">Step 3 — READ:  Any thread can now read ANY slot (including slots other threads wrote).</text>
+
+    <g>
+      <circle cx="145" cy="306" r="12" fill="#a5d6a7" stroke="#2e7d32" stroke-width="1.5"/>
+      <text x="145" y="309" text-anchor="middle" font-size="8" font-weight="bold">T0</text>
+      <circle cx="235" cy="306" r="12" fill="#a5d6a7" stroke="#2e7d32" stroke-width="1.5"/>
+      <text x="235" y="309" text-anchor="middle" font-size="8" font-weight="bold">T1</text>
+      <circle cx="325" cy="306" r="12" fill="#a5d6a7" stroke="#2e7d32" stroke-width="1.5"/>
+      <text x="325" y="309" text-anchor="middle" font-size="8" font-weight="bold">T2</text>
+      <circle cx="415" cy="306" r="12" fill="#a5d6a7" stroke="#2e7d32" stroke-width="1.5"/>
+      <text x="415" y="309" text-anchor="middle" font-size="8" font-weight="bold">T3</text>
+    </g>
+
+    <rect x="90" y="366" width="380" height="44" rx="5" fill="#e1f5fe" stroke="#0288d1" stroke-width="2"/>
+    <rect x="115" y="376" width="60" height="24" fill="#c8e6c8" stroke="#0288d1"/>
+    <text x="145" y="392" text-anchor="middle" font-size="9" font-family="Courier New">s[0]=42</text>
+    <rect x="205" y="376" width="60" height="24" fill="#c8e6c8" stroke="#0288d1"/>
+    <text x="235" y="392" text-anchor="middle" font-size="9" font-family="Courier New">s[1]=17</text>
+    <rect x="295" y="376" width="60" height="24" fill="#c8e6c8" stroke="#0288d1"/>
+    <text x="325" y="392" text-anchor="middle" font-size="9" font-family="Courier New">s[2]=99</text>
+    <rect x="385" y="376" width="60" height="24" fill="#c8e6c8" stroke="#0288d1"/>
+    <text x="415" y="392" text-anchor="middle" font-size="9" font-family="Courier New">s[3]=33</text>
+    <text x="486" y="385" font-size="10" font-weight="bold" fill="#01579b">shared memory</text>
+    <text x="486" y="398" font-size="8" fill="#01579b">all 4 slots filled — safe to read</text>
+
+    <!-- T0 reads from ALL slots, for example -->
+    <line x1="145" y1="376" x2="145" y2="320" stroke="#2e7d32" stroke-width="1" marker-end="url(#arr_r)" stroke-dasharray="3,2"/>
+    <path d="M 235 376 Q 163.8 341.3 151.6 318.4" fill="none" stroke="#2e7d32" stroke-width="1" marker-end="url(#arr_r)" stroke-dasharray="3,2"/>
+    <path d="M 325 376 Q 184.4 336.8 156.0 314.6" fill="none" stroke="#2e7d32" stroke-width="1" marker-end="url(#arr_r)" stroke-dasharray="3,2"/>
+    <path d="M 415 376 Q 202.7 322.5 158.5 309.9" fill="none" stroke="#2e7d32" stroke-width="1" marker-end="url(#arr_r)" stroke-dasharray="3,2"/>
+
+    <text x="360" y="440" text-anchor="middle" font-size="9" fill="#2e7d32" font-weight="bold">T0 can now read all 4 slots — including the ones T1, T2, T3 wrote.</text>
+    <text x="360" y="454" text-anchor="middle" font-size="8" fill="#555" font-style="italic">(T1, T2, T3 do the same thing in parallel. Not shown to avoid spaghetti.)</text>
   </svg>
   <div class="diagram-caption">Figure 6.1 — The three-step pattern. In step 1, each thread writes its own value to its own slot — no thread is reading anything from anyone else. In step 2, everyone waits. In step 3, any thread may read any slot. Thread 0 reading s[2] isn't "reaching into" Thread 2 — it's just looking at a slot in a common memory region that happens to have been written by Thread 2.</div>
-</div>
-
-<div class="key-concept">
-  <div class="key-concept-title">The Correct Way to Say It</div>
-  <p>Instead of saying <em>"thread A gets data from thread B"</em>, say:</p>
-  <p style="text-align: center; font-size: 13pt; font-weight: bold; margin: 15px 0;">"Thread A reads a shared-memory slot that happens to have been written by thread B."</p>
-  <p>Both threads are reading and writing the <em>same chunk of memory</em>. Neither thread is touching the other. The shared memory is the medium. The <code>__syncthreads()</code> call is the handshake that makes the writes visible before any read begins.</p>
 </div>
 
 <!-- ================================================================== -->
 <h2>7. Why Threads in Different Blocks Can't Talk</h2>
 
 <p>
-Each block runs on <em>one</em> SM. Each SM has <em>its own</em> shared-memory hardware — a few tens of kilobytes of SRAM physically wired into the SM. When you declare <code>__shared__ float t[16]</code>, the compiler allocates space in the shared-memory hardware of whichever SM the block happens to land on. A block running on SM #3 and a block running on SM #17 are using <em>physically different pieces of silicon</em> for their shared memory. There is simply no wire connecting them.
+Each block runs on <em>one</em> SM. Each SM has <em>its own</em> shared-memory hardware — 16 to 228 KB of SRAM, depending on the GPU, physically wired into the SM. When you declare <code>__shared__ float t[16]</code>, the compiler allocates space in the shared-memory hardware of whichever SM the block happens to land on. A block running on SM #3 and a block running on SM #17 are using <em>physically different pieces of silicon</em> for their shared memory. There is simply no wire connecting them.
 </p>
 
 <p>
-Similarly, <code>__syncthreads()</code> is a barrier wired into the SM; it can only coordinate threads that are co-located on that SM in that block. There is no cross-SM barrier.
+Similarly, <code>__syncthreads()</code> is a barrier wired into the SM; it can only coordinate threads that are co-located on that SM in that block. There is no cross-SM barrier. (Two advanced features relax these rules: cooperative launches provide a grid-wide barrier, <code>grid.sync()</code>, and on Hopper GPUs, blocks in the same thread-block cluster can read each other's shared memory. Both are beyond the scope of these chapters.)
+</p>
+
+<p>
+Blocks also run in no guaranteed order: block 17 may run before block 0, or both may run at the same time on different SMs. So block 0 cannot prepare data for block 1 within the same launch.
 </p>
 
 <div class="note-box">
@@ -636,7 +434,7 @@ All 32 threads of a warp execute <strong>the same instruction at the same time</
     </g>
     <text x="90" y="85" font-size="7" fill="#555">T0</text>
     <text x="390" y="85" font-size="7" fill="#555">T15</text>
-    <text x="710" y="85" font-size="7" fill="#555">T31</text>
+    <text x="708" y="85" font-size="7" fill="#555">T31</text>
 
     <!-- A single instruction being broadcast to all 32 -->
     <rect x="200" y="110" width="320" height="30" rx="4" fill="#fff3e0" stroke="#e65100" stroke-width="2"/>
@@ -669,15 +467,15 @@ This has two consequences that bite beginners:
 </p>
 
 <ol>
-  <li><strong>Make your block sizes multiples of 32.</strong> If you launch a block of 100 threads, the hardware still bundles them into 4 warps of 32 — but the 4th warp only has 28 "real" threads; the other 4 are wasted. Block sizes of 128, 256, or 512 are classic sweet spots.</li>
+  <li><strong>Make your block sizes multiples of 32.</strong> If you launch a block of 100 threads, the hardware still bundles them into 4 warps of 32 — but the 4th warp only has 4 "real" threads; the other 28 are wasted. Block sizes of 128, 256, or 512 are classic sweet spots.</li>
   <li><strong>If threads in a warp take different branches of an <code>if</code>, they run them serially.</strong> This is called "warp divergence." Not catastrophic, but keep <code>if</code>-statements light inside the inner loop of a hot kernel.</li>
 </ol>
 
 <!-- ================================================================== -->
-<h2>9. "Context Switching" — It's Not What You Think</h2>
+<h2>9. Context Switching</h2>
 
 <p>
-Here's the question you asked: <em>"When one warp is waiting, does the GPU context switch to another warp like an OS?"</em>
+A natural question at this point: <em>"When one warp is waiting, does the GPU context switch to another warp like an OS?"</em>
 </p>
 
 <p>
@@ -685,11 +483,11 @@ The short answer is: <strong>yes, the warp scheduler picks a different warp when
 </p>
 
 <p>
-Each SM has enough physical register space to hold the complete state of <em>many warps at once</em> — typically up to 32 or 48 resident warps on older architectures, 64 on modern ones. When the kernel launches, the SM parcels out its register file: warp 0 gets its slice, warp 1 gets its slice, and so on, up to however many fit. Those register slices then <em>stay put</em> until each warp finishes.
+Each SM has enough physical register space to hold the complete state of <em>many warps at once</em> — up to 32, 48 or 64 resident warps (1,024, 1,536 or 2,048 threads), depending on the GPU. When the kernel launches, the SM parcels out its register file: warp 0 gets its slice, warp 1 gets its slice, and so on, up to however many fit. Those register slices then <em>stay put</em> until each warp finishes.
 </p>
 
 <p>
-In each cycle, the SM's hardware scheduler looks at all resident warps and asks: "which warps have an instruction ready to issue right now?" (A warp whose last instruction was a memory load might still be waiting for the data to arrive.) Of the ready warps, the scheduler picks one and runs its next instruction. On the next cycle it might pick a different warp.
+In each cycle, the SM's hardware scheduler looks at all resident warps and asks: "which warps have an instruction ready to issue right now?" (A warp whose last instruction was a memory load might still be waiting for the data to arrive.) Of the ready warps, the scheduler picks one and runs its next instruction. On the next cycle it might pick a different warp. Because every warp's registers stay in place, switching costs nothing; this is called <strong>zero-overhead warp scheduling</strong>.
 </p>
 
 <div class="diagram">
@@ -763,23 +561,29 @@ In each cycle, the SM's hardware scheduler looks at all resident warps and asks:
   <div class="diagram-caption">Figure 9.1 — Warp scheduling. The scheduler sees all resident warps, picks a ready one each cycle, and issues one of its instructions. The stalled warps don't go anywhere — they just don't get picked that cycle. This is nothing like an OS context switch.</div>
 </div>
 
-<div class="myth-box">
-  <div class="myth-title">Myth</div>
-  "When the GPU runs out of threads to run, it pauses one warp and starts another, like a CPU switching between processes."
-</div>
-<div class="truth-box">
-  <div class="truth-title">Truth</div>
-  No warp is ever paused or resumed in the CPU-process sense. All resident warps live on the SM at the same time with all their registers intact. The scheduler just picks a different ready warp when the current one stalls. There is no state to save, so the switch is free — this is why it is called <strong>zero-overhead warp scheduling</strong>, and it is one of the GPU's architectural superpowers.
-</div>
-
 <div class="key-concept">
   <div class="key-concept-title">Why "Oversubscribe"?</div>
   <p>This scheduling model is also the reason CUDA kernels work best when you launch <em>many more warps than there are execution units</em>. The hardware can only run a handful of warps per cycle, but having 48 warps resident per SM means that at any moment, several of them are likely to be ready. The waiting ones hide the latency of the active ones. This is called <strong>latency hiding through oversubscription</strong>, and it is why "just launch lots of threads" is good GPU advice.</p>
 </div>
 
 <!-- ================================================================== -->
+<h2>10. Launched vs. Resident — and Occupancy</h2>
+
+<p>
+"Launch lots of threads" hides a distinction between two numbers. <strong>Launched</strong> is how many blocks you ask for in <code>&lt;&lt;&lt;numBlocks, threadsPerBlock&gt;&gt;&gt;</code> — up to 2<sup>31</sup>&minus;1 in the x dimension. <strong>Resident</strong> is how many are actually on the SMs at one moment, with their registers and shared memory allocated. Each SM holds only so many threads (§9), so a large launch does not all run at once. The blocks that fit start right away; the rest wait in a queue, and each time a block finishes, the hardware starts a waiting one in its place.
+</p>
+
+<p>
+An A100, for example, has 108 SMs that each hold up to 2,048 threads, so at most 221,184 of its threads are resident at any moment. Launch a million and the rest wait their turn. Only resident warps can hide each other's latency (§9); a block still in the queue does nothing for the warps on the chip.
+</p>
+
+<p>
+<strong>Occupancy</strong> measures how full an SM is: resident warps divided by the most the SM can hold. An A100 SM holds 64 warps, so 48 resident warps is 75% occupancy. Higher occupancy gives the scheduler more warps to choose from, but it is a means, not a goal. Four per-SM limits decide it — how many blocks, threads, bytes of shared memory and registers one SM can hold — and every resident block uses up part of each. That is why shared memory is not free: the more each block uses, the fewer blocks fit on an SM, so keep in it only data that threads actually reuse.
+</p>
+
+<!-- ================================================================== -->
 <div class="page-break"></div>
-<h2>10. A Tiny Cooperative Example You Can Trace in 30 Seconds</h2>
+<h2>11. A Tiny Cooperative Example</h2>
 
 <p>
 Let's put the whole mental model to work with the smallest possible cooperative kernel: a 4-thread block sums the array <code>[10, 20, 30, 40]</code> to produce 100. Each thread handles one element.
@@ -842,80 +646,8 @@ Now trace it line by line, being careful about <em>who writes what</em> and <em>
 Now look carefully at the "After read" row. <strong>Thread 0 read the values 20, 30, and 40 — values written by Threads 1, 2, and 3.</strong> That's what people mean when they say "threads cooperate" or "Thread 0 used the other threads' data."
 </p>
 
-<p>
-But notice: thread 0 did <em>not</em> contact thread 1. It did <em>not</em> peek at thread 1's registers. It did <em>not</em> send a message. All it did was read <code>s[1]</code> — a slot in the shared array that happened to have been written by thread 1 in the previous step. The shared array is the <em>only</em> medium. The barrier is the <em>only</em> synchronization.
-</p>
-
-<div class="key-concept">
-  <div class="key-concept-title">If You Understand This 4-Thread Example, You Understand Tiling</div>
-  <p>The tiled matmul kernel is exactly the same pattern, scaled up:</p>
-  <ul>
-    <li>In tiling, 4 threads cooperatively write 4 values into a shared tile (<code>As</code>). Each writes its own slot.</li>
-    <li><code>__syncthreads()</code>.</li>
-    <li>Then each thread reads multiple slots — including slots written by other threads — to compute its own dot product.</li>
-  </ul>
-  <p>The only new thing in tiling is that the "cooperation" happens in a loop over many phases. The fundamental mechanism — write own slot → barrier → read any slot — is identical.</p>
-</div>
-
 <!-- ================================================================== -->
-<h2>11. Common Misconceptions, Cleared Up</h2>
-
-<div class="myth-box">
-  <div class="myth-title">Misconception 1</div>
-  "Thread A reaches out to Thread B and pulls data from Thread B's local variables."
-</div>
-<div class="truth-box">
-  <div class="truth-title">Truth</div>
-  Threads cannot see each other's registers, ever. All inter-thread communication within a block happens through <strong>shared memory</strong> (or, on newer GPUs, through warp-level intrinsics like <code>__shfl_sync</code>). The sender thread writes a slot; the receiver thread reads that slot. They are communicating through a shared mailbox, not point-to-point.
-</div>
-
-<div class="myth-box">
-  <div class="myth-title">Misconception 2</div>
-  "Blocks run one at a time, so block 0 can set up data for block 1."
-</div>
-<div class="truth-box">
-  <div class="truth-title">Truth</div>
-  Blocks run in an undefined order. Block 17 might run before block 0, and both might be running simultaneously on different SMs. You cannot rely on any ordering. If two blocks need to communicate, you must use global memory and separate kernel launches.
-</div>
-
-<div class="myth-box">
-  <div class="myth-title">Misconception 3</div>
-  "When the GPU runs out of execution units, it has to pause one warp and resume it later, saving all its state."
-</div>
-<div class="truth-box">
-  <div class="truth-title">Truth</div>
-  All resident warps on an SM have their complete register state alive on the SM simultaneously. Switching between them costs nothing. Warps that aren't ready (because they are waiting on memory or at a barrier) simply don't get picked. Warps that are ready get an instruction issued. Zero state moves.
-</div>
-
-<div class="myth-box">
-  <div class="myth-title">Misconception 4</div>
-  "A single thread can be split across cores to run faster."
-</div>
-<div class="truth-box">
-  <div class="truth-title">Truth</div>
-  A thread is the atomic unit of execution. It runs as part of its warp, which runs on a single SM. Threads don't move or split. If you want more parallelism, you launch more threads — not faster threads.
-</div>
-
-<div class="myth-box">
-  <div class="myth-title">Misconception 5</div>
-  "I should put as many values as possible into shared memory because it's fast."
-</div>
-<div class="truth-box">
-  <div class="truth-title">Truth</div>
-  Shared memory is a limited resource (48 KB to ~164 KB per SM, depending on the architecture). If a block uses too much of it, fewer blocks can run concurrently on an SM, hurting occupancy. Use shared memory only for data that is actually reused across threads.
-</div>
-
-<div class="myth-box">
-  <div class="myth-title">Misconception 6</div>
-  "__syncthreads() syncs all the threads in the kernel."
-</div>
-<div class="truth-box">
-  <div class="truth-title">Truth</div>
-  <code>__syncthreads()</code> only syncs threads <em>within one block</em>. There is no built-in intra-kernel barrier across all blocks. If you need every thread in the grid to finish before the next step starts, split your work into two kernel launches — the implicit boundary between kernels is the global barrier.
-</div>
-
-<!-- ================================================================== -->
-<h2>12. Now You're Ready</h2>
+<h2>12. Key Takeaways</h2>
 
 <p>
 Here is the mental model you now have:
@@ -923,48 +655,37 @@ Here is the mental model you now have:
 
 <ol>
   <li>A kernel launch creates a <strong>grid of blocks of threads</strong>. There are millions of threads potentially.</li>
-  <li>Each <strong>thread</strong> has its own registers (the private stuff). It has a unique ID so it knows what data to work on.</li>
+  <li>Each <strong>thread</strong> has its own registers (the private stuff). Its built-in IDs (<code>threadIdx</code>, <code>blockIdx</code>, <code>blockDim</code>) give it a unique global index, so it knows what data to work on.</li>
   <li>Threads in the <strong>same block</strong> can cooperate: they share a small, fast <code>__shared__</code> scratchpad, and they can synchronize with <code>__syncthreads()</code>.</li>
   <li>Threads in <strong>different blocks</strong> cannot talk directly. They each have their own private shared memory. For cross-block coordination you must use <strong>global memory</strong> and typically separate kernel launches.</li>
   <li>When a thread wants data "from" another thread in its block, what really happens is: the other thread wrote a value into shared memory, there was a barrier, and now this thread reads that same shared memory slot.</li>
   <li>The hardware groups threads into <strong>warps</strong> of 32. It schedules warps, not individual threads.</li>
   <li>Many warps are resident on the same SM at once, with their full register state intact. When one warp stalls, the scheduler picks another ready warp — this is <strong>zero-overhead warp scheduling</strong>, not an OS context switch.</li>
+  <li>A launch can ask for far more blocks than the GPU holds at once. The rest wait in a queue until an SM frees up, and <strong>occupancy</strong> — resident warps divided by the SM's maximum — measures how full each SM is.</li>
 </ol>
 
-<div class="key-concept">
-  <div class="key-concept-title">The Single Sentence to Remember</div>
-  <p style="font-size: 13pt; text-align: center; margin: 10px 0;">
-    <strong>Threads never touch each other. They touch the same memory.</strong>
-  </p>
-  <p>If you keep that one sentence in mind, almost every surprising behavior in CUDA becomes predictable.</p>
-</div>
-
 <p>
-Now go back and read the three main chapters:
+The rest of the series builds on this model, in this order:
 </p>
 
 <ol>
-  <li><strong>Grid-Stride Loops</strong> — how a fixed number of threads can cover an arbitrarily large dataset, correctly.</li>
-  <li><strong>Tiled Shared-Memory Kernels</strong> — how to make the same kernel <em>fast</em> by reusing data in shared memory.</li>
-  <li><strong>The Worked Example on GT200</strong> — how both patterns combine in one real kernel, hand-traced on paper.</li>
+  <li><a href="02_cuda_grid_stride_chapter.html"><strong>Grid-Stride Loops</strong></a> — how a fixed number of threads can cover an arbitrarily large dataset, correctly.</li>
+  <li><a href="03_cuda_tiled_memory_chapter.html"><strong>Tiled Shared-Memory Kernels</strong></a> — how to make the same kernel <em>fast</em> by reusing data in shared memory.</li>
+  <li><a href="04_cuda_combined_example_chapter.html"><strong>Worked Example</strong></a> — how both patterns combine in one real kernel, traced by hand.</li>
+  <li><a href="06_cuda_launch_design_chapter.html"><strong>Designing Launch Dimensions</strong></a> — how to choose block, tile and grid sizes from the hardware's limits.</li>
 </ol>
-
-<p>
-You now have the vocabulary and the mental model. The cooperative loads, the barriers, the padding — none of it should feel mysterious anymore.
-</p>
 
 <hr style="margin-top: 50px; border: none; border-top: 2px solid #333;"/>
 <p style="text-align: center; font-style: italic; color: #666; margin-top: 20px;">
-End of Primer — CUDA Foundations
+End of Chapter 1 — CUDA Foundations
 </p>
 
-<dev>
+<div>
  <a href="index.html" style="color:#0066cc">&larr; CUDA chapter index</a>
 </div>
 <div id="ai-disclaimer-banner" style="margin:60px auto 40px;padding-top:20px;border-top:1px solid #ddd;max-width:880px;font-family:'Helvetica Neue',Arial,sans-serif;font-size:10.5pt;color:#555;line-height:1.6">
   <strong style="color:#333">About this page.</strong>
-  The prose here was <em>written by AI</em> (Claude). The questions, the learning path, and the decisions about what to include are mine &mdash; I wanted to learn CUDA properly and used AI to help me turn my scratch notes into readable chapters. Please cross-reference with authoritative sources (<a href="https://docs.nvidia.com/cuda/" style="color:#0066cc">NVIDIA CUDA Programming Guide</a>, the <em>Programming Massively Parallel Processors</em> textbook, etc.) before relying on anything here for production work.
-  &nbsp;&middot;&nbsp;
+  The prose here was <em>written using AI</em>. The questions, the learning path, and the decisions about what to include are mine &mdash; I wanted to learn CUDA properly and used AI to help me turn my scratch notes into readable chapters. Please cross-reference with authoritative sources (<a href="https://docs.nvidia.com/cuda/" style="color:#0066cc">NVIDIA CUDA Programming Guide</a>, the <em>Programming Massively Parallel Processors</em> textbook, etc.) before relying on anything here for production work.
 </div>
 </body>
 </html>
