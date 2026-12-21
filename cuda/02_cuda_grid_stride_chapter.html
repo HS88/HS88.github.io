@@ -3,272 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <title>Chapter: CUDA Grid-Stride Loops — A Complete Guide</title>
-<style>
-  @page {
-    size: A4;
-    margin: 2.5cm 2cm;
-  }
-  body {
-    font-family: 'Georgia', 'Times New Roman', serif;
-    font-size: 12pt;
-    line-height: 1.7;
-    color: #1a1a1a;
-    max-width: 800px;
-    margin: 0 auto;
-    padding: 40px 30px;
-    background: #fff;
-  }
-
-  /* Chapter header */
-  .chapter-number {
-    font-size: 14pt;
-    color: #666;
-    letter-spacing: 3px;
-    text-transform: uppercase;
-    margin-bottom: 5px;
-    border-top: 3px solid #333;
-    padding-top: 20px;
-  }
-  h1 {
-    font-size: 28pt;
-    margin-top: 5px;
-    margin-bottom: 30px;
-    color: #111;
-    border-bottom: 1px solid #999;
-    padding-bottom: 15px;
-  }
-
-  /* Section headers */
-  h2 {
-    font-size: 18pt;
-    margin-top: 40px;
-    margin-bottom: 15px;
-    color: #222;
-    border-left: 4px solid #0066cc;
-    padding-left: 12px;
-  }
-  h3 {
-    font-size: 14pt;
-    margin-top: 30px;
-    margin-bottom: 10px;
-    color: #333;
-  }
-  h4 {
-    font-size: 12pt;
-    margin-top: 20px;
-    margin-bottom: 8px;
-    color: #444;
-    font-style: italic;
-  }
-
-  /* Paragraphs */
-  p {
-    text-align: justify;
-    margin-bottom: 12px;
-  }
-
-  /* Code blocks */
-  pre {
-    background: #f5f5f0;
-    border: 1px solid #ddd;
-    border-left: 4px solid #0066cc;
-    padding: 15px 20px;
-    font-family: 'Courier New', monospace;
-    font-size: 10pt;
-    line-height: 1.5;
-    overflow-x: auto;
-    margin: 20px 0;
-    border-radius: 3px;
-  }
-  code {
-    font-family: 'Courier New', monospace;
-    font-size: 10pt;
-    background: #f0f0eb;
-    padding: 1px 4px;
-    border-radius: 2px;
-  }
-
-  /* Diagrams */
-  .diagram {
-    margin: 25px auto;
-    padding: 20px;
-    text-align: center;
-    page-break-inside: avoid;
-  }
-  .diagram-caption {
-    font-style: italic;
-    font-size: 10pt;
-    color: #555;
-    margin-top: 8px;
-    text-align: center;
-  }
-  .diagram svg {
-    max-width: 100%;
-  }
-
-  /* Key concept boxes */
-  .key-concept {
-    background: #e8f4f8;
-    border: 2px solid #0066cc;
-    border-radius: 6px;
-    padding: 18px 22px;
-    margin: 25px 0;
-    page-break-inside: avoid;
-  }
-  .key-concept-title {
-    font-weight: bold;
-    color: #0066cc;
-    font-size: 11pt;
-    margin-bottom: 8px;
-    text-transform: uppercase;
-    letter-spacing: 1px;
-  }
-
-  /* Warning/note boxes */
-  .note-box {
-    background: #fff8e1;
-    border: 1px solid #f0c040;
-    border-left: 4px solid #f0a000;
-    border-radius: 3px;
-    padding: 15px 20px;
-    margin: 20px 0;
-    page-break-inside: avoid;
-  }
-  .note-box-title {
-    font-weight: bold;
-    color: #b37700;
-    margin-bottom: 5px;
-  }
-
-  /* Tables */
-  table {
-    border-collapse: collapse;
-    width: 100%;
-    margin: 20px 0;
-    font-size: 10.5pt;
-  }
-  th, td {
-    border: 1px solid #ccc;
-    padding: 8px 12px;
-    text-align: center;
-  }
-  th {
-    background: #e0e8f0;
-    font-weight: bold;
-    color: #333;
-  }
-  tr:nth-child(even) {
-    background: #f8f8f5;
-  }
-
-  /* Ordered/unordered lists */
-  ol, ul {
-    margin-bottom: 15px;
-    padding-left: 30px;
-  }
-  li {
-    margin-bottom: 6px;
-  }
-
-  /* Epigraph */
-  .epigraph {
-    font-style: italic;
-    color: #555;
-    border-left: 3px solid #aaa;
-    padding-left: 15px;
-    margin: 30px 40px;
-    font-size: 11pt;
-    line-height: 1.6;
-  }
-  .epigraph-author {
-    text-align: right;
-    font-size: 10pt;
-    color: #777;
-  }
-
-  /* Page break helper */
-  .page-break {
-    page-break-before: always;
-  }
-
-  /* Analogy box */
-  .analogy {
-    background: #f0fff0;
-    border: 1px solid #7cb97c;
-    border-left: 4px solid #2e8b2e;
-    border-radius: 3px;
-    padding: 15px 20px;
-    margin: 20px 0;
-    page-break-inside: avoid;
-  }
-  .analogy-title {
-    font-weight: bold;
-    color: #2e8b2e;
-    margin-bottom: 5px;
-  }
-
-  /* Step trace table */
-  .trace-table td {
-    font-family: 'Courier New', monospace;
-    font-size: 9.5pt;
-  }
-
-  .toc {
-    background: #fafafa;
-    border: 1px solid #ddd;
-    padding: 20px 30px;
-    margin: 30px 0;
-    border-radius: 5px;
-  }
-  .toc h3 {
-    margin-top: 0;
-    color: #333;
-    border-bottom: 1px solid #ddd;
-    padding-bottom: 8px;
-  }
-  .toc ol {
-    list-style: none;
-    counter-reset: toc;
-    padding-left: 0;
-  }
-  .toc > ol > li {
-    counter-increment: toc;
-    margin-bottom: 4px;
-  }
-  .toc > ol > li::before {
-    content: counter(toc) ". ";
-    font-weight: bold;
-    color: #0066cc;
-  }
-  .toc a {
-    text-decoration: none;
-    color: #333;
-  }
-  .toc a:hover {
-    color: #0066cc;
-  }
-  .toc ol ol {
-    padding-left: 25px;
-    margin-top: 4px;
-    list-style: none;
-    counter-reset: subtoc;
-  }
-  .toc ol ol li {
-    counter-increment: subtoc;
-    font-size: 11pt;
-    margin-bottom: 2px;
-  }
-
-  .highlight-row {
-    background: #ffffcc !important;
-    font-weight: bold;
-  }
-
-  .math {
-    font-family: 'Times New Roman', serif;
-    font-style: italic;
-  }
-</style>
+<link rel="stylesheet" href="cuda.css">
 </head>
 <body>
 
@@ -283,12 +18,6 @@
   <h3>Contents of This Chapter</h3>
   <ol>
     <li>The Problem: More Data Than Threads</li>
-    <li>Prerequisites — The CUDA Execution Model
-      <ol>
-        <li>Threads, Blocks, and Grids</li>
-        <li>The Built-in Variables</li>
-      </ol>
-    </li>
     <li>The Naïve Approach and Its Limitations</li>
     <li>The Grid-Stride Loop — Core Idea
       <ol>
@@ -331,163 +60,20 @@ Imagine you have an array of one million floating-point numbers, and you need to
 </p>
 
 <p>
-A GPU, on the other hand, can launch thousands of threads simultaneously. A modern NVIDIA GPU might support launching, say, 82,944 threads at once (1,024 threads per block × 81 blocks if we use all streaming multiprocessors). But one million is far more than 82,944. So here lies our central question:
+A GPU, on the other hand, runs thousands of threads simultaneously. An NVIDIA A100, for example, keeps up to 221,184 threads resident at once (108 streaming multiprocessors × 2,048 threads each). One million is far more than that. You <em>can</em> launch a million threads anyway — the hardware queues the blocks that don't fit and starts them as others finish — but then the data dictates the size of the launch. The grid-stride loop lets you size the launch for the GPU instead. So here lies our central question:
 </p>
 
 <div class="key-concept">
   <div class="key-concept-title">Central Question</div>
-  If we have <em>N</em> data elements but can only launch <em>T</em> threads (where <em>T</em> &lt; <em>N</em>), how does each thread know which elements it should process, and how do we ensure every element gets processed exactly once?
+  If we have <em>N</em> data elements but launch only <em>T</em> threads (where <em>T</em> &lt; <em>N</em>, sized to fit the GPU), how does each thread know which elements it should process, and how do we ensure every element gets processed exactly once, whatever the launch size?
 </div>
 
 <p>
-The answer is the <strong>grid-stride loop</strong> — a widely-used pattern in CUDA programming. The rest of this chapter walks through how it works and why.
+The answer is the <strong>grid-stride loop</strong> — a widely-used pattern in CUDA programming. The rest of this chapter walks through how it works and why. It assumes the thread hierarchy and the built-in index variables (<code>threadIdx</code>, <code>blockIdx</code>, <code>blockDim</code>, <code>gridDim</code>) from <a href="01_cuda_foundations_primer.html"><em>CUDA Foundations</em></a>, §1.
 </p>
 
 <!-- ================================================================== -->
-<h2>2. Prerequisites — The CUDA Execution Model</h2>
-
-<p>
-Before diving into grid-stride loops, let us make sure we share a common understanding of how CUDA organizes parallel work. If you already know what blocks, grids, <code>threadIdx</code>, and <code>blockIdx</code> mean, feel free to skim this section.
-</p>
-
-<h3>2.1 Threads, Blocks, and Grids</h3>
-
-<p>
-CUDA organizes parallel execution in a <strong>three-level hierarchy</strong>:
-</p>
-
-<ol>
-  <li><strong>Thread</strong> — The smallest unit of execution. Each thread runs the same kernel function but can follow different code paths based on its unique identity.</li>
-  <li><strong>Block</strong> (also called a <em>thread block</em>) — A group of threads that can cooperate with each other through shared memory and synchronization barriers. A block can contain up to 1,024 threads.</li>
-  <li><strong>Grid</strong> — The collection of all blocks launched by a single kernel call. A grid can contain millions of blocks.</li>
-</ol>
-
-<div class="analogy">
-  <div class="analogy-title">Analogy: A Factory</div>
-  Think of a <strong>grid</strong> as a factory. The factory contains multiple <strong>workshops</strong> (blocks). Each workshop has a team of <strong>workers</strong> (threads). Workers within the same workshop can talk to each other and share tools (shared memory). Workers in different workshops cannot directly communicate during work.
-</div>
-
-<p>
-Each of these can be organized in 1D, 2D, or 3D. For example:
-</p>
-
-<ul>
-  <li>A <strong>1D block</strong> is a line of threads (like workers standing in a row).</li>
-  <li>A <strong>2D block</strong> is a rectangle of threads (like workers arranged on a floor grid).</li>
-  <li>A <strong>3D block</strong> is a volume of threads (like workers in a multi-story building).</li>
-</ul>
-
-<p>
-Similarly, the grid of blocks can itself be 1D, 2D, or 3D.
-</p>
-
-<div class="diagram">
-  <svg width="720" height="280" viewBox="0 0 720 280">
-    <!-- Title -->
-    <text x="360" y="25" text-anchor="middle" font-size="16" font-weight="bold" fill="#333">The CUDA Execution Hierarchy</text>
-
-    <!-- Grid box -->
-    <rect x="20" y="45" width="680" height="220" rx="10" fill="#e8f0ff" stroke="#3366aa" stroke-width="2"/>
-    <text x="40" y="70" font-size="14" font-weight="bold" fill="#3366aa">Grid (all blocks)</text>
-
-    <!-- Block 0 -->
-    <rect x="45" y="85" width="190" height="160" rx="6" fill="#fff8e8" stroke="#cc8800" stroke-width="2"/>
-    <text x="140" y="108" text-anchor="middle" font-size="12" font-weight="bold" fill="#cc8800">Block 0</text>
-    <!-- Threads in block 0 -->
-    <rect x="60" y="118" width="38" height="30" rx="3" fill="#c8e6c8" stroke="#338833" stroke-width="1.5"/>
-    <text x="79" y="138" text-anchor="middle" font-size="9" fill="#225522">T0</text>
-    <rect x="105" y="118" width="38" height="30" rx="3" fill="#c8e6c8" stroke="#338833" stroke-width="1.5"/>
-    <text x="124" y="138" text-anchor="middle" font-size="9" fill="#225522">T1</text>
-    <rect x="150" y="118" width="38" height="30" rx="3" fill="#c8e6c8" stroke="#338833" stroke-width="1.5"/>
-    <text x="169" y="138" text-anchor="middle" font-size="9" fill="#225522">T2</text>
-    <rect x="60" y="155" width="38" height="30" rx="3" fill="#c8e6c8" stroke="#338833" stroke-width="1.5"/>
-    <text x="79" y="175" text-anchor="middle" font-size="9" fill="#225522">T3</text>
-    <rect x="105" y="155" width="38" height="30" rx="3" fill="#c8e6c8" stroke="#338833" stroke-width="1.5"/>
-    <text x="124" y="175" text-anchor="middle" font-size="9" fill="#225522">T4</text>
-    <rect x="150" y="155" width="38" height="30" rx="3" fill="#c8e6c8" stroke="#338833" stroke-width="1.5"/>
-    <text x="169" y="175" text-anchor="middle" font-size="9" fill="#225522">T5</text>
-    <text x="140" y="215" text-anchor="middle" font-size="9" fill="#888">Shared Memory</text>
-    <rect x="65" y="200" width="150" height="22" rx="3" fill="#e8e0f0" stroke="#8866aa" stroke-width="1" stroke-dasharray="4,2"/>
-
-    <!-- Block 1 -->
-    <rect x="265" y="85" width="190" height="160" rx="6" fill="#fff8e8" stroke="#cc8800" stroke-width="2"/>
-    <text x="360" y="108" text-anchor="middle" font-size="12" font-weight="bold" fill="#cc8800">Block 1</text>
-    <rect x="280" y="118" width="38" height="30" rx="3" fill="#c8e6c8" stroke="#338833" stroke-width="1.5"/>
-    <text x="299" y="138" text-anchor="middle" font-size="9" fill="#225522">T0</text>
-    <rect x="325" y="118" width="38" height="30" rx="3" fill="#c8e6c8" stroke="#338833" stroke-width="1.5"/>
-    <text x="344" y="138" text-anchor="middle" font-size="9" fill="#225522">T1</text>
-    <rect x="370" y="118" width="38" height="30" rx="3" fill="#c8e6c8" stroke="#338833" stroke-width="1.5"/>
-    <text x="389" y="138" text-anchor="middle" font-size="9" fill="#225522">T2</text>
-    <rect x="280" y="155" width="38" height="30" rx="3" fill="#c8e6c8" stroke="#338833" stroke-width="1.5"/>
-    <text x="299" y="175" text-anchor="middle" font-size="9" fill="#225522">T3</text>
-    <rect x="325" y="155" width="38" height="30" rx="3" fill="#c8e6c8" stroke="#338833" stroke-width="1.5"/>
-    <text x="344" y="175" text-anchor="middle" font-size="9" fill="#225522">T4</text>
-    <rect x="370" y="155" width="38" height="30" rx="3" fill="#c8e6c8" stroke="#338833" stroke-width="1.5"/>
-    <text x="389" y="175" text-anchor="middle" font-size="9" fill="#225522">T5</text>
-    <text x="360" y="215" text-anchor="middle" font-size="9" fill="#888">Shared Memory</text>
-    <rect x="285" y="200" width="150" height="22" rx="3" fill="#e8e0f0" stroke="#8866aa" stroke-width="1" stroke-dasharray="4,2"/>
-
-    <!-- Block 2 -->
-    <rect x="485" y="85" width="190" height="160" rx="6" fill="#fff8e8" stroke="#cc8800" stroke-width="2"/>
-    <text x="580" y="108" text-anchor="middle" font-size="12" font-weight="bold" fill="#cc8800">Block 2</text>
-    <rect x="500" y="118" width="38" height="30" rx="3" fill="#c8e6c8" stroke="#338833" stroke-width="1.5"/>
-    <text x="519" y="138" text-anchor="middle" font-size="9" fill="#225522">T0</text>
-    <rect x="545" y="118" width="38" height="30" rx="3" fill="#c8e6c8" stroke="#338833" stroke-width="1.5"/>
-    <text x="564" y="138" text-anchor="middle" font-size="9" fill="#225522">T1</text>
-    <rect x="590" y="118" width="38" height="30" rx="3" fill="#c8e6c8" stroke="#338833" stroke-width="1.5"/>
-    <text x="609" y="138" text-anchor="middle" font-size="9" fill="#225522">T2</text>
-    <rect x="500" y="155" width="38" height="30" rx="3" fill="#c8e6c8" stroke="#338833" stroke-width="1.5"/>
-    <text x="519" y="175" text-anchor="middle" font-size="9" fill="#225522">T3</text>
-    <rect x="545" y="155" width="38" height="30" rx="3" fill="#c8e6c8" stroke="#338833" stroke-width="1.5"/>
-    <text x="564" y="175" text-anchor="middle" font-size="9" fill="#225522">T4</text>
-    <rect x="590" y="155" width="38" height="30" rx="3" fill="#c8e6c8" stroke="#338833" stroke-width="1.5"/>
-    <text x="609" y="175" text-anchor="middle" font-size="9" fill="#225522">T5</text>
-    <text x="580" y="215" text-anchor="middle" font-size="9" fill="#888">Shared Memory</text>
-    <rect x="505" y="200" width="150" height="22" rx="3" fill="#e8e0f0" stroke="#8866aa" stroke-width="1" stroke-dasharray="4,2"/>
-  </svg>
-  <div class="diagram-caption">Figure 2.1 — A grid containing 3 blocks, each with 6 threads (2×3). Each block has its own shared memory.</div>
-</div>
-
-<h3>2.2 The Built-in Variables</h3>
-
-<p>
-Inside every CUDA kernel, every thread can access special built-in variables that tell it <em>who it is</em> and <em>how big the grid is</em>:
-</p>
-
-<table>
-  <tr>
-    <th>Variable</th>
-    <th>Type</th>
-    <th>Meaning</th>
-  </tr>
-  <tr>
-    <td><code>threadIdx.x/y/z</code></td>
-    <td><code>uint3</code></td>
-    <td>This thread's position <em>within its block</em></td>
-  </tr>
-  <tr>
-    <td><code>blockIdx.x/y/z</code></td>
-    <td><code>uint3</code></td>
-    <td>This block's position <em>within the grid</em></td>
-  </tr>
-  <tr>
-    <td><code>blockDim.x/y/z</code></td>
-    <td><code>dim3</code></td>
-    <td>The size of each block (number of threads per block in each dimension)</td>
-  </tr>
-  <tr>
-    <td><code>gridDim.x/y/z</code></td>
-    <td><code>dim3</code></td>
-    <td>The size of the grid (number of blocks in each dimension)</td>
-  </tr>
-</table>
-
-<p>
-These four variables are the building blocks from which we derive the <strong>global thread ID</strong> — the unique identifier that lets each thread know which data element(s) to work on.
-</p>
-
-<!-- ================================================================== -->
-<h2>3. The Naïve Approach and Its Limitations</h2>
+<h2>2. The Naïve Approach and Its Limitations</h2>
 
 <p>
 The simplest way to map threads to data is the <strong>one-thread-per-element</strong> approach. You launch exactly as many threads as you have data elements:
@@ -724,9 +310,9 @@ Let us unpack this code visually. Suppose <strong>N = 10</strong> and we choose 
 
       <!-- Boundary line -->
       <line x1="0" y1="202" x2="620" y2="202" stroke="#c62828" stroke-width="2" stroke-dasharray="6,3"/>
-      <text x="632" y="196" font-size="8" fill="#c62828" font-weight="bold">← if (i &lt; N)</text>
-      <text x="632" y="210" font-size="8" fill="#c62828" font-weight="bold">   boundary</text>
-      <text x="632" y="224" font-size="8" fill="#c62828" font-weight="bold">   (N = 10)</text>
+      <text x="624" y="196" font-size="8" fill="#c62828" font-weight="bold">← if (i &lt; N)</text>
+      <text x="624" y="210" font-size="8" fill="#c62828" font-weight="bold">   boundary</text>
+      <text x="624" y="224" font-size="8" fill="#c62828" font-weight="bold">   (N = 10)</text>
     </g>
 
     <!-- ============================================================ -->
@@ -813,7 +399,7 @@ Let us unpack this code visually. Suppose <strong>N = 10</strong> and we choose 
     <text x="60" y="724" font-size="10" font-family="Courier New" fill="#7b1fa2">numBlocks = (N + 255) / 256;</text>
     <text x="470" y="724" font-size="9" fill="#555">→ Step 0: guarantees enough threads</text>
   </svg>
-  <div class="diagram-caption">Figure 3.1 — Complete anatomy of the naïve one-thread-per-element kernel. N = 10, threadsPerBlock = 4, numBlocks = 3 (12 total threads). Each thread computes a unique global ID. Threads with i ≥ N (the red dashed boundary) skip the work. The last two threads in Block 2 are wasted.</div>
+  <div class="diagram-caption">Figure 2.1 — Complete anatomy of the naïve one-thread-per-element kernel. N = 10, threadsPerBlock = 4, numBlocks = 3 (12 total threads). Each thread computes a unique global ID. Threads with i ≥ N (the red dashed boundary) skip the work. The last two threads in Block 2 are wasted.</div>
 </div>
 
 <p>
@@ -836,7 +422,7 @@ This works perfectly for small to moderate values of <em>N</em>. But it has seve
 </div>
 
 <!-- ================================================================== -->
-<h2>4. The Grid-Stride Loop — Core Idea</h2>
+<h2>3. The Grid-Stride Loop — Core Idea</h2>
 
 <p>
 The grid-stride loop solves the above problems with a straightforward idea:
@@ -847,7 +433,7 @@ The grid-stride loop solves the above problems with a straightforward idea:
   <p>Each thread starts at its unique global index. Then, instead of stopping after processing one element, the thread <strong>jumps forward</strong> by the total number of threads in the entire grid and processes the next element. It repeats this until it has walked past the end of the data.</p>
 </div>
 
-<h3>4.1 The Formula</h3>
+<h3>3.1 The Formula</h3>
 
 <p>
 For a 1D grid-stride loop, the pattern is:
@@ -870,7 +456,7 @@ for (int i = index; i < N; i += stride) {
   <li>The <code>for</code> loop — Starting at <code>index</code>, the thread jumps forward by <code>stride</code> each iteration, processing elements at positions <code>index</code>, <code>index + stride</code>, <code>index + 2×stride</code>, and so on.</li>
 </ul>
 
-<h3>4.2 A Complete Walkthrough — The "Bucket Brigade" Analogy</h3>
+<h3>3.2 A Complete Walkthrough — The "Bucket Brigade" Analogy</h3>
 
 <div class="analogy">
   <div class="analogy-title">Analogy: The Bucket Brigade</div>
@@ -897,13 +483,13 @@ for (int i = index; i < N; i += stride) {
 
 <!-- ================================================================== -->
 <div class="page-break"></div>
-<h2>5. 1D Grid-Stride Loops — Lines of Threads</h2>
+<h2>4. 1D Grid-Stride Loops — Lines of Threads</h2>
 
 <p>
 The 1D case is the most common and the easiest to understand. Here, both the grid and the blocks are one-dimensional: a line of blocks, each being a line of threads.
 </p>
 
-<h3>5.1 Visual Walkthrough</h3>
+<h3>4.1 Visual Walkthrough</h3>
 
 <p>
 Let us work through a concrete example. Suppose we have:
@@ -972,7 +558,7 @@ Let us work through a concrete example. Suppose we have:
     <text x="360" y="135" text-anchor="middle" font-size="11" fill="#333">Global ID = blockIdx.x × blockDim.x + threadIdx.x</text>
     <text x="360" y="155" text-anchor="middle" font-size="11" fill="#333">Stride = gridDim.x × blockDim.x = 3 × 4 = <tspan font-weight="bold">12</tspan></text>
   </svg>
-  <div class="diagram-caption">Figure 5.1 — A 1D grid with 3 blocks of 4 threads each, producing 12 unique global IDs (0–11).</div>
+  <div class="diagram-caption">Figure 4.1 — A 1D grid with 3 blocks of 4 threads each, producing 12 unique global IDs (0–11).</div>
 </div>
 
 <p>
@@ -1107,10 +693,10 @@ Now let us see how these 12 threads cover all 20 data elements using a grid-stri
       <text x="0" y="100" font-size="10" font-family="Courier New" fill="#7b1fa2">Thread 11 (Block 2, T3): processes A[11] only          → 1 element</text>
     </g>
   </svg>
-  <div class="diagram-caption">Figure 5.2 — Grid-stride loop with 12 threads processing 20 elements. Each color represents threads from a different block. Pass 1 covers elements 0–11, Pass 2 covers 12–19. Threads 8–11 exit the loop in Pass 2 because their indices (20–23) exceed N.</div>
+  <div class="diagram-caption">Figure 4.2 — Grid-stride loop with 12 threads processing 20 elements. Each color represents threads from a different block. Pass 1 covers elements 0–11, Pass 2 covers 12–19. Threads 8–11 exit the loop in Pass 2 because their indices (20–23) exceed N.</div>
 </div>
 
-<h3>5.2 Code Pattern</h3>
+<h3>4.2 Code Pattern</h3>
 
 <p>
 Here is the complete, production-quality 1D grid-stride loop kernel:
@@ -1141,7 +727,7 @@ processArray<<<numBlocks, threadsPerBlock>>>(d_A, N);
   Notice that <code>numBlocks</code> is a <em>fixed, moderate number</em> — not derived from <em>N</em>. The grid-stride loop lets us decouple the launch configuration from the data size. You can tune <code>numBlocks</code> for your specific GPU without worrying about the data size.
 </div>
 
-<h3>5.3 Traced Execution Example</h3>
+<h3>4.3 Traced Execution Example</h3>
 
 <p>
 Let us trace through the execution for a small example to make this concrete. We will use <code>N = 10</code>, <code>gridDim.x = 2</code>, <code>blockDim.x = 3</code>, so total threads = 6 and stride = 6.
@@ -1206,13 +792,13 @@ Let us trace through the execution for a small example to make this concrete. We
 
 <!-- ================================================================== -->
 <div class="page-break"></div>
-<h2>6. 2D Grid-Stride Loops — Rectangles of Threads</h2>
+<h2>5. 2D Grid-Stride Loops — Rectangles of Threads</h2>
 
 <p>
 When working with 2D data — most commonly matrices or images — it is natural to use a 2D grid of 2D thread blocks. Instead of a single global index, each thread has two coordinates: <code>x</code> (column) and <code>y</code> (row).
 </p>
 
-<h3>6.1 Coordinate Computation</h3>
+<h3>5.1 Coordinate Computation</h3>
 
 <p>
 In a 2D grid-stride loop, we compute two independent global indices and two independent strides:
@@ -1232,7 +818,7 @@ int row_s = blockDim.y * gridDim.y;
 The x-dimension maps to columns, and the y-dimension maps to rows. This is a convention — you could swap them, but this is the most common choice and aligns with how CUDA coalesces memory accesses for row-major matrices.
 </p>
 
-<h3>6.2 Visual Walkthrough</h3>
+<h3>5.2 Visual Walkthrough</h3>
 
 <p>
 Consider a 2D grid with:
@@ -1496,10 +1082,10 @@ Total threads in x: 2 × 3 = 6 (stride_x = 6). Total threads in y: 2 × 2 = 4 (s
       <text x="290" y="136" font-size="9" fill="#888">   shown lighter</text>
     </g>
   </svg>
-  <div class="diagram-caption">Figure 6.1 — 2D grid-stride loop. The first pass (rows 0–3) uses direct thread IDs. Rows 4–6 (shown lighter) are covered when threads add stride_y=4 to their row index. Similarly, columns 6–9 are covered when threads add stride_x=6 to their column index.</div>
+  <div class="diagram-caption">Figure 5.1 — 2D grid-stride loop. The first pass (rows 0–3) uses direct thread IDs. Rows 4–6 (shown lighter) are covered when threads add stride_y=4 to their row index. Similarly, columns 6–9 are covered when threads add stride_x=6 to their column index.</div>
 </div>
 
-<h3>6.3 Code Pattern</h3>
+<h3>5.3 Code Pattern</h3>
 
 <pre>
 __global__ void processMatrix(float* M, int width, int height) {
@@ -1526,7 +1112,7 @@ dim3 numBlocks(8, 8);           // 64 blocks → 16,384 total threads
 processMatrix<<<numBlocks, threadsPerBlock>>>(d_M, width, height);
 </pre>
 
-<h3>6.4 Matrix Processing Example</h3>
+<h3>5.4 Matrix Processing Example</h3>
 
 <p>
 Let us trace a specific thread through a matrix processing scenario. Consider a 1000×800 pixel image, launched with <code>dim3(16, 16)</code> threads per block and <code>dim3(8, 8)</code> blocks:
@@ -1544,7 +1130,7 @@ Let us trace a specific thread through a matrix processing scenario. Consider a 
 This thread processes pixels at positions:
 </p>
 
-<table>
+<table class="trace-table">
   <tr><th>Row</th><th>Columns processed</th></tr>
   <tr><td>92</td><td>55, 183, 311, 439, 567, 695, 823, 951</td></tr>
   <tr><td>220</td><td>55, 183, 311, 439, 567, 695, 823, 951</td></tr>
@@ -1560,7 +1146,7 @@ That is 6 rows × 8 columns = <strong>48 pixels</strong> processed by this singl
 
 <!-- ================================================================== -->
 <div class="page-break"></div>
-<h2>7. 3D Grid-Stride Loops — Volumes of Threads</h2>
+<h2>6. 3D Grid-Stride Loops — Volumes of Threads</h2>
 
 <p>
 The 3D case extends the pattern one more time. This is used for volumetric data such as:
@@ -1572,7 +1158,7 @@ The 3D case extends the pattern one more time. This is used for volumetric data 
   <li>Tensor operations in deep learning</li>
 </ul>
 
-<h3>7.1 Coordinate Computation</h3>
+<h3>6.1 Coordinate Computation</h3>
 
 <pre>
 // X dimension
@@ -1588,7 +1174,7 @@ int z   = blockIdx.z * blockDim.z + threadIdx.z;
 int z_s = blockDim.z * gridDim.z;
 </pre>
 
-<h3>7.2 Visual Walkthrough</h3>
+<h3>6.2 Visual Walkthrough</h3>
 
 <div class="diagram">
   <svg width="720" height="350" viewBox="0 0 720 350">
@@ -1678,10 +1264,10 @@ int z_s = blockDim.z * gridDim.z;
     <text x="420" y="288" font-size="10" font-family="Courier New" fill="#333">  for(iy=y; iy&lt;H; iy+=sy)</text>
     <text x="420" y="302" font-size="10" font-family="Courier New" fill="#333">    for(ix=x; ix&lt;W; ix+=sx)</text>
   </svg>
-  <div class="diagram-caption">Figure 7.1 — A single 3D thread block is a "box" of threads addressed by (threadIdx.x, threadIdx.y, threadIdx.z). The grid is a 3D array of such boxes. The same stride formula applies independently in each dimension.</div>
+  <div class="diagram-caption">Figure 6.1 — A single 3D thread block is a "box" of threads addressed by (threadIdx.x, threadIdx.y, threadIdx.z). The grid is a 3D array of such boxes. The same stride formula applies independently in each dimension.</div>
 </div>
 
-<h3>7.3 Code Pattern</h3>
+<h3>6.3 Code Pattern</h3>
 
 <pre>
 __global__ void processVolume(float* V, int W, int H, int D) {
@@ -1709,7 +1295,7 @@ dim3 numBlocks(4, 4, 4);           // 64 blocks
 processVolume<<<numBlocks, threadsPerBlock>>>(d_V, W, H, D);
 </pre>
 
-<h3>7.4 Volumetric Data Example</h3>
+<h3>6.4 Volumetric Data Example</h3>
 
 <p>
 Suppose we are processing a 512 × 512 × 256 CT scan volume. With the launch configuration above:
@@ -1724,13 +1310,13 @@ Suppose we are processing a 512 × 512 × 256 CT scan volume. With the launch co
 
 <!-- ================================================================== -->
 <div class="page-break"></div>
-<h2>8. Why Grid-Stride Loops Are Superior</h2>
+<h2>7. Why Grid-Stride Loops Are Superior</h2>
 
 <p>
 Now that you understand the mechanics, let us examine <em>why</em> this pattern is universally recommended over the naïve one-thread-per-element approach.
 </p>
 
-<h3>8.1 Scalability</h3>
+<h3>7.1 Scalability</h3>
 
 <p>
 A grid-stride loop works correctly regardless of the relationship between the number of threads and the data size:
@@ -1757,7 +1343,7 @@ A grid-stride loop works correctly regardless of the relationship between the nu
   </tr>
 </table>
 
-<h3>8.2 Performance Tuning</h3>
+<h3>7.2 Performance Tuning</h3>
 
 <p>
 With a grid-stride loop, you can independently tune the number of blocks and threads per block for maximum occupancy on your specific GPU, without changing the kernel code. For example:
@@ -1767,7 +1353,9 @@ With a grid-stride loop, you can independently tune the number of blocks and thr
 // Use CUDA occupancy calculator to find optimal launch config
 int minGridSize, bestBlockSize;
 cudaOccupancyMaxPotentialBlockSize(
-    &minGridSize, &bestBlockSize, processArray, 0, N);
+    &minGridSize, &bestBlockSize, processArray,
+    0,    // bytes of dynamic shared memory per block
+    0);   // block-size limit (0 = none)
 processArray<<<minGridSize, bestBlockSize>>>(d_A, N);
 </pre>
 
@@ -1775,7 +1363,7 @@ processArray<<<minGridSize, bestBlockSize>>>(d_A, N);
 The occupancy calculator suggests the launch configuration that maximizes the number of active warps on the GPU. Because the grid-stride loop handles any <em>N</em>, this configuration works perfectly regardless of data size.
 </p>
 
-<h3>8.3 Debugging and Testing</h3>
+<h3>7.3 Debugging and Testing</h3>
 
 <p>
 During development, you can launch a kernel with just one thread:
@@ -1796,7 +1384,7 @@ Because the stride is 1×1 = 1, this single thread iterates through every elemen
   <li>Isolate race conditions by eliminating parallelism</li>
 </ul>
 
-<h3>8.4 Memory Coalescing</h3>
+<h3>7.4 Memory Coalescing</h3>
 
 <div class="key-concept">
   <div class="key-concept-title">Memory Coalescing</div>
@@ -1910,10 +1498,10 @@ These are 32 consecutive addresses — perfectly coalesced! The alternative (giv
     <text x="360" y="220" text-anchor="middle" font-size="11" fill="#1b5e20" font-weight="bold">Grid-stride loops ensure that within any warp, threads access consecutive memory addresses.</text>
     <text x="360" y="238" text-anchor="middle" font-size="11" fill="#1b5e20">This results in coalesced memory transactions — often 10× faster than scattered access.</text>
   </svg>
-  <div class="diagram-caption">Figure 8.1 — Grid-stride vs. chunk-based memory access. In the grid-stride pattern, a warp's threads touch adjacent addresses (coalesced). In the chunk-based pattern, each thread "owns" a contiguous range, so simultaneous accesses are far apart (uncoalesced).</div>
+  <div class="diagram-caption">Figure 7.1 — Grid-stride vs. chunk-based memory access. In the grid-stride pattern, a warp's threads touch adjacent addresses (coalesced). In the chunk-based pattern, each thread "owns" a contiguous range, so simultaneous accesses are far apart (uncoalesced).</div>
 </div>
 
-<h3>8.5 Summary of Benefits</h3>
+<h3>7.5 Summary of Benefits</h3>
 
 <table>
   <tr>
@@ -1948,9 +1536,9 @@ These are 32 consecutive addresses — perfectly coalesced! The alternative (giv
 
 <!-- ================================================================== -->
 <div class="page-break"></div>
-<h2>9. Common Pitfalls and Debugging Tips</h2>
+<h2>8. Common Pitfalls and Debugging Tips</h2>
 
-<h3>9.1 Pitfall: Forgetting the Bounds Check</h3>
+<h3>8.1 Pitfall: Forgetting the Bounds Check</h3>
 
 <p>
 The <code>i < N</code> condition in the loop is critical. Without it, threads will access memory beyond the array, causing undefined behavior or crashes:
@@ -1968,7 +1556,7 @@ for (int i = index; i < N; i += stride) {
 }
 </pre>
 
-<h3>9.2 Pitfall: Using <code>int</code> for Very Large Arrays</h3>
+<h3>8.2 Pitfall: Using <code>int</code> for Very Large Arrays</h3>
 
 <p>
 If <em>N</em> exceeds 2<sup>31</sup> − 1 (about 2.1 billion), a 32-bit <code>int</code> will overflow. Use <code>long long</code> or <code>size_t</code>:
@@ -1985,23 +1573,29 @@ __global__ void processHugeArray(float* A, long long N) {
 }
 </pre>
 
-<h3>9.3 Pitfall: Choosing Too Few Blocks</h3>
+<h3>8.3 Pitfall: Choosing Too Few Blocks</h3>
 
 <p>
 While the grid-stride loop is correct with any number of blocks, using too few can leave SMs idle. A good rule of thumb:
 </p>
 
 <pre>
-// At least enough blocks to fill all SMs
+// Enough blocks to fill every SM, twice over
 int deviceId;
 cudaGetDevice(&deviceId);
 cudaDeviceProp props;
 cudaGetDeviceProperties(&props, deviceId);
 
-int numBlocks = props.multiProcessorCount * 2;  // 2× SMs is a good start
+int threadsPerBlock = 256;
+int blocksPerSM = props.maxThreadsPerMultiProcessor / threadsPerBlock;  // 8 on A100
+int numBlocks = props.multiProcessorCount * blocksPerSM * 2;            // 1,728 on A100
 </pre>
 
-<h3>9.4 Pitfall: Mixing Up Dimensions in 2D/3D</h3>
+<p>
+<a href="06_cuda_launch_design_chapter.html"><em>Designing Launch Dimensions</em></a> derives this rule and covers the other limits — registers and shared memory — that can lower the number of blocks per SM.
+</p>
+
+<h3>8.4 Pitfall: Mixing Up Dimensions in 2D/3D</h3>
 
 <p>
 A common mistake in 2D kernels is computing the row from <code>blockIdx.x</code> and the column from <code>blockIdx.y</code> (or vice versa), then computing the linear index as <code>row * width + col</code>. This works mathematically, but if the mapping is not consistent with how data is stored in memory, it destroys coalescing.
@@ -2012,7 +1606,7 @@ A common mistake in 2D kernels is computing the row from <code>blockIdx.x</code>
   For row-major matrices (the default in C/C++), map <code>x → column</code> and <code>y → row</code>. This ensures that adjacent threads in the x-dimension (which form warps) access adjacent columns — which are adjacent in memory for a given row.
 </div>
 
-<h3>9.5 Debugging Technique: printf in Kernels</h3>
+<h3>8.5 Debugging Technique: printf in Kernels</h3>
 
 <pre>
 __global__ void debugKernel(float* A, int N) {
@@ -2032,7 +1626,7 @@ cudaDeviceSynchronize();
 </pre>
 
 <!-- ================================================================== -->
-<h2>10. The Mental Model — Tying It All Together</h2>
+<h2>9. The Mental Model — Tying It All Together</h2>
 
 <div class="diagram">
   <svg width="720" height="280" viewBox="0 0 720 280">
@@ -2067,10 +1661,10 @@ cudaDeviceSynchronize();
 
     <text x="360" y="245" text-anchor="middle" font-size="11" fill="#666">where totalThreads = gridDim · blockDim (in that dimension)</text>
   </svg>
-  <div class="diagram-caption">Figure 10.1 — Whether you work in 1D, 2D, or 3D, the same rule applies in each dimension independently.</div>
+  <div class="diagram-caption">Figure 9.1 — Whether you work in 1D, 2D, or 3D, the same rule applies in each dimension independently.</div>
 </div>
 
-<h2>11. Summary</h2>
+<h2>10. Summary</h2>
 
 <p>
 The grid-stride loop is a straightforward pattern that addresses a recurring problem in GPU programming: how to map a fixed number of threads to an arbitrarily large dataset. A quick recap of what the chapter covered:

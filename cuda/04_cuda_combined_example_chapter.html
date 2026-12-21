@@ -3,238 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <title>A Worked Example — Combined Tiled + Grid-Strided Matmul on GT200</title>
-<style>
-  @page {
-    size: A4;
-    margin: 2.5cm 2cm;
-  }
-  body {
-    font-family: 'Georgia', 'Times New Roman', serif;
-    font-size: 12pt;
-    line-height: 1.7;
-    color: #1a1a1a;
-    max-width: 800px;
-    margin: 0 auto;
-    padding: 40px 30px;
-    background: #fff;
-  }
-  .chapter-number {
-    font-size: 14pt;
-    color: #666;
-    letter-spacing: 3px;
-    text-transform: uppercase;
-    margin-bottom: 5px;
-    border-top: 3px solid #333;
-    padding-top: 20px;
-  }
-  h1 {
-    font-size: 26pt;
-    margin-top: 5px;
-    margin-bottom: 30px;
-    color: #111;
-    border-bottom: 1px solid #999;
-    padding-bottom: 15px;
-  }
-  h2 {
-    font-size: 18pt;
-    margin-top: 40px;
-    margin-bottom: 15px;
-    color: #222;
-    border-left: 4px solid #0066cc;
-    padding-left: 12px;
-  }
-  h3 {
-    font-size: 14pt;
-    margin-top: 30px;
-    margin-bottom: 10px;
-    color: #333;
-  }
-  h4 {
-    font-size: 12pt;
-    margin-top: 20px;
-    margin-bottom: 8px;
-    color: #444;
-    font-style: italic;
-  }
-  p {
-    text-align: justify;
-    margin-bottom: 12px;
-  }
-  pre {
-    background: #f5f5f0;
-    border: 1px solid #ddd;
-    border-left: 4px solid #0066cc;
-    padding: 15px 20px;
-    font-family: 'Courier New', monospace;
-    font-size: 10pt;
-    line-height: 1.5;
-    overflow-x: auto;
-    margin: 20px 0;
-    border-radius: 3px;
-  }
-  code {
-    font-family: 'Courier New', monospace;
-    font-size: 10pt;
-    background: #f0f0eb;
-    padding: 1px 4px;
-    border-radius: 2px;
-  }
-  .diagram {
-    margin: 25px auto;
-    padding: 20px;
-    text-align: center;
-    page-break-inside: avoid;
-  }
-  .diagram-caption {
-    font-style: italic;
-    font-size: 10pt;
-    color: #555;
-    margin-top: 8px;
-    text-align: center;
-  }
-  .diagram svg {
-    max-width: 100%;
-  }
-  .key-concept {
-    background: #e8f4f8;
-    border: 2px solid #0066cc;
-    border-radius: 6px;
-    padding: 18px 22px;
-    margin: 25px 0;
-    page-break-inside: avoid;
-  }
-  .key-concept-title {
-    font-weight: bold;
-    color: #0066cc;
-    font-size: 11pt;
-    margin-bottom: 8px;
-    text-transform: uppercase;
-    letter-spacing: 1px;
-  }
-  .note-box {
-    background: #fff8e1;
-    border: 1px solid #f0c040;
-    border-left: 4px solid #f0a000;
-    border-radius: 3px;
-    padding: 15px 20px;
-    margin: 20px 0;
-    page-break-inside: avoid;
-  }
-  .note-box-title {
-    font-weight: bold;
-    color: #b37700;
-    margin-bottom: 5px;
-  }
-  table {
-    border-collapse: collapse;
-    width: 100%;
-    margin: 20px 0;
-    font-size: 10.5pt;
-  }
-  th, td {
-    border: 1px solid #ccc;
-    padding: 8px 12px;
-    text-align: center;
-  }
-  th {
-    background: #e0e8f0;
-    font-weight: bold;
-    color: #333;
-  }
-  tr:nth-child(even) {
-    background: #f8f8f5;
-  }
-  ol, ul {
-    margin-bottom: 15px;
-    padding-left: 30px;
-  }
-  li {
-    margin-bottom: 6px;
-  }
-  .epigraph {
-    font-style: italic;
-    color: #555;
-    border-left: 3px solid #aaa;
-    padding-left: 15px;
-    margin: 30px 40px;
-    font-size: 11pt;
-    line-height: 1.6;
-  }
-  .epigraph-author {
-    text-align: right;
-    font-size: 10pt;
-    color: #777;
-  }
-  .page-break {
-    page-break-before: always;
-  }
-  .analogy {
-    background: #f0fff0;
-    border: 1px solid #7cb97c;
-    border-left: 4px solid #2e8b2e;
-    border-radius: 3px;
-    padding: 15px 20px;
-    margin: 20px 0;
-    page-break-inside: avoid;
-  }
-  .analogy-title {
-    font-weight: bold;
-    color: #2e8b2e;
-    margin-bottom: 5px;
-  }
-  .trace-table td {
-    font-family: 'Courier New', monospace;
-    font-size: 9.5pt;
-  }
-  .toc {
-    background: #fafafa;
-    border: 1px solid #ddd;
-    padding: 20px 30px;
-    margin: 30px 0;
-    border-radius: 5px;
-  }
-  .toc h3 {
-    margin-top: 0;
-    color: #333;
-    border-bottom: 1px solid #ddd;
-    padding-bottom: 8px;
-  }
-  .toc ol {
-    list-style: none;
-    counter-reset: toc;
-    padding-left: 0;
-  }
-  .toc > ol > li {
-    counter-increment: toc;
-    margin-bottom: 4px;
-  }
-  .toc > ol > li::before {
-    content: counter(toc) ". ";
-    font-weight: bold;
-    color: #0066cc;
-  }
-  .toc a {
-    text-decoration: none;
-    color: #333;
-  }
-  .toc ol ol {
-    padding-left: 25px;
-    margin-top: 4px;
-    list-style: none;
-    counter-reset: subtoc;
-  }
-  .toc ol ol li {
-    counter-increment: subtoc;
-    font-size: 11pt;
-    margin-bottom: 2px;
-  }
-  .highlight-row {
-    background: #ffffcc !important;
-    font-weight: bold;
-  }
-  .valid-cell { background: #c8e6c8 !important; }
-  .oob-cell { background: #ffcdd2 !important; color: #888 !important; }
-</style>
+<link rel="stylesheet" href="cuda.css">
 </head>
 <body>
 
@@ -312,7 +81,7 @@ We take the launch parameters as <strong>given</strong>. The reasoning behind ea
 </div>
 
 <p>
-Why "fewer blocks than output tiles" matters: we will see in &sect;2 that the 5 &times; 7 output matrix splits into a 3 &times; 4 grid of tiles &mdash; 12 tiles total. With only 4 blocks launched, each block must own <em>multiple</em> output tiles. That's the block-level grid-stride loop of Section 3. On a real GT200 workload you'd pick <code>T = 16</code>, 256 threads per block, and ~120 blocks; the math scales directly from what we are about to trace.
+Why "fewer blocks than output tiles" matters: we will see in &sect;3.1 that the 5 &times; 7 output matrix splits into a 3 &times; 4 grid of tiles &mdash; 12 tiles total. With only 4 blocks launched, each block must own <em>multiple</em> output tiles. That's the block-level grid-stride loop of Section 3. On a real GT200 workload you'd pick <code>T = 16</code>, 256 threads per block, and ~240 blocks (twice the 120 that fit at once); the math scales directly from what we are about to trace.
 </p>
 
 <!-- ================================================================== -->
@@ -535,11 +304,11 @@ Because every column of <em>B</em> is identical (col 0 = col 1 = ... = col 6), e
 
 <table>
   <tr><th>Row of A</th><th>Formula</th><th>Value for every column</th></tr>
-  <tr><td>r=0</td><td>1·1 + 2·2 + 3·3 + 4·4 = 1 + 4 + 9 + 16</td><td><strong>30</strong></td></tr>
-  <tr><td>r=1</td><td>5 + 12 + 21 + 32</td><td><strong>70</strong></td></tr>
-  <tr><td>r=2</td><td>9 + 20 + 33 + 48</td><td><strong>110</strong></td></tr>
-  <tr><td>r=3</td><td>13 + 28 + 45 + 64</td><td><strong>150</strong></td></tr>
-  <tr class="highlight-row"><td>r=4</td><td>17 + 36 + 57 + 80</td><td><strong>190</strong></td></tr>
+  <tr><td>r=0</td><td>1·1 + 2·2 + 3·3 + 4·4 = 1 + 4 + 9 + 16</td><td class="num"><strong>30</strong></td></tr>
+  <tr><td>r=1</td><td>5 + 12 + 21 + 32</td><td class="num"><strong>70</strong></td></tr>
+  <tr><td>r=2</td><td>9 + 20 + 33 + 48</td><td class="num"><strong>110</strong></td></tr>
+  <tr><td>r=3</td><td>13 + 28 + 45 + 64</td><td class="num"><strong>150</strong></td></tr>
+  <tr class="highlight-row"><td>r=4</td><td>17 + 36 + 57 + 80</td><td class="num"><strong>190</strong></td></tr>
 </table>
 
 <p>
@@ -689,11 +458,11 @@ Output matrix C is 5 × 7. With T = 2, the number of row-tiles is <code>ceil(5/2
       <text x="0" y="160" font-size="9" fill="#333">· 12 output tiles</text>
       <text x="0" y="174" font-size="9" fill="#333">· 4 blocks launched</text>
       <text x="0" y="188" font-size="9" fill="#333">· 12 / 4 = 3 avg tiles/block</text>
-      <text x="0" y="202" font-size="9" fill="#333">· 4 tiles are partial (right/bottom)</text>
+      <text x="0" y="202" font-size="9" fill="#333">· 6 tiles are partial (right/bottom)</text>
     </g>
 
-    <text x="360" y="265" text-anchor="middle" font-size="10" fill="#555" font-style="italic">The 4 tiles on the right column (col-tile 3) and 4 tiles on the bottom row (row-tile 2) are partial —</text>
-    <text x="360" y="280" text-anchor="middle" font-size="10" fill="#555" font-style="italic">they contain padding cells that must not be written to C.</text>
+    <text x="360" y="265" text-anchor="middle" font-size="10" fill="#555" font-style="italic">The 3 tiles in the right column (col-tile 3) and the 4 in the bottom row (row-tile 2) are partial —</text>
+    <text x="360" y="280" text-anchor="middle" font-size="10" fill="#555" font-style="italic">6 tiles in all, since the corner tile is in both. Their padding cells must not be written to C.</text>
   </svg>
   <div class="diagram-caption">Figure 4.1 — The output matrix C decomposed into 12 tiles. Each colored tile is owned by one of the 4 launched blocks. Because 5 is not a multiple of 2 and 7 is not either, row-tile 2 and col-tile 3 are only partially inside C — the rest is padding.</div>
 </div>
@@ -723,7 +492,7 @@ Instantiating for <code>gridDim = (2, 2)</code>, <code>rowTiles = 3</code>, <cod
 </table>
 
 <p>
-Total: 4 + 4 + 2 + 2 = <strong>12 tiles</strong>. Every tile is covered exactly once. Notice how block (0, 1) and block (1, 1) only do 2 tiles each — because there are only 3 row-tiles, the inner loop stops after one iteration for <code>blockIdx.y == 1</code>. This asymmetry doesn't hurt correctness; it just means those two blocks finish a bit earlier.
+Total: 4 + 4 + 2 + 2 = <strong>12 tiles</strong>. Every tile is covered exactly once. Notice how block (0, 1) and block (1, 1) only do 2 tiles each — because there are only 3 row-tiles, the outer <code>tileY</code> loop runs only once for <code>blockIdx.y == 1</code>. This asymmetry doesn't hurt correctness; it just means those two blocks finish a bit earlier.
 </p>
 
 <h3>3.3 Visualizing the Assignment</h3>
@@ -1146,7 +915,7 @@ if (row &lt; M && col &lt; N) {
 For tile (2, 3): <code>M = 5</code>, <code>N = 7</code>. The four threads and their decisions:
 </p>
 
-<table>
+<table class="trace-table">
   <tr><th>Thread (ty, tx)</th><th>row = 4 + ty</th><th>col = 6 + tx</th><th>row &lt; 5?</th><th>col &lt; 7?</th><th>Action</th></tr>
   <tr><td>(0, 0)</td><td>4</td><td>6</td><td>yes</td><td>yes</td><td style="background:#c8e6c8"><strong>Write C[4, 6] = 190</strong></td></tr>
   <tr><td>(0, 1)</td><td>4</td><td>7</td><td>yes</td><td>no</td><td style="background:#ffcdd2">Skip</td></tr>
@@ -1343,7 +1112,7 @@ Interior tile: 4 valid writes, no padding needed. Corner tile: 1 valid write, 3 
     <text x="50" y="80" font-size="13" font-weight="bold" fill="#2e7d32">Axis 1 — Block-level grid-stride (outer)</text>
     <text x="50" y="100" font-size="10" fill="#333">· Decouples launch size from data size.</text>
     <text x="50" y="117" font-size="10" fill="#333">· Each block takes multiple output tiles in sequence: <tspan font-family="Courier New">tileY += gridDim.y</tspan>, <tspan font-family="Courier New">tileX += gridDim.x</tspan>.</text>
-    <text x="50" y="134" font-size="10" fill="#333">· Enables launching the "sweet spot" number of blocks (~120 on GT200) regardless of matrix size.</text>
+    <text x="50" y="134" font-size="10" fill="#333">· Enables launching the "sweet spot" number of blocks (~240 on GT200) regardless of matrix size.</text>
     <text x="50" y="151" font-size="10" fill="#333" font-weight="bold">Solves:</text>
     <text x="115" y="151" font-size="10" fill="#333">"too many output tiles for the chip to hold at once" (scheduling / coverage).</text>
 

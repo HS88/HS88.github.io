@@ -3,163 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <title>Chapter: Designing Launch Dimensions — Grid, Block, and Tile Size from the Hardware Up</title>
+<link rel="stylesheet" href="cuda.css">
 <style>
-  @page { size: A4; margin: 2.5cm 2cm; }
-  body {
-    font-family: 'Georgia', 'Times New Roman', serif;
-    font-size: 12pt;
-    line-height: 1.7;
-    color: #1a1a1a;
-    max-width: 880px;
-    margin: 0 auto;
-    padding: 40px 30px;
-    background: #fff;
-  }
-  h1 {
-    font-size: 28pt;
-    margin-top: 5px;
-    margin-bottom: 30px;
-    color: #111;
-    border-bottom: 1px solid #999;
-    padding-bottom: 15px;
-  }
-  h2 {
-    font-size: 18pt;
-    margin-top: 40px;
-    margin-bottom: 15px;
-    color: #222;
-    border-left: 4px solid #0066cc;
-    padding-left: 12px;
-  }
-  h3 {
-    font-size: 14pt;
-    margin-top: 30px;
-    margin-bottom: 10px;
-    color: #333;
-  }
-  p { text-align: justify; margin-bottom: 12px; }
-  pre {
-    background: #f5f5f0;
-    border: 1px solid #ddd;
-    border-left: 4px solid #0066cc;
-    padding: 15px 20px;
-    font-family: 'Courier New', monospace;
-    font-size: 10pt;
-    line-height: 1.5;
-    overflow-x: auto;
-    margin: 20px 0;
-    border-radius: 3px;
-  }
-  code {
-    font-family: 'Courier New', monospace;
-    font-size: 10pt;
-    background: #f0f0eb;
-    padding: 1px 4px;
-    border-radius: 2px;
-  }
-  .key-concept {
-    background: #e8f4f8;
-    border: 2px solid #0066cc;
-    border-radius: 6px;
-    padding: 18px 22px;
-    margin: 25px 0;
-    page-break-inside: avoid;
-  }
-  .key-concept-title {
-    font-weight: bold;
-    color: #0066cc;
-    font-size: 11pt;
-    margin-bottom: 8px;
-    text-transform: uppercase;
-    letter-spacing: 1px;
-  }
-  .note-box {
-    background: #fff8e1;
-    border: 1px solid #f0c040;
-    border-left: 4px solid #f0a000;
-    border-radius: 3px;
-    padding: 15px 20px;
-    margin: 20px 0;
-    page-break-inside: avoid;
-  }
-  .note-box-title {
-    font-weight: bold;
-    color: #b37700;
-    margin-bottom: 5px;
-  }
-  .analogy {
-    background: #f0fff0;
-    border: 1px solid #7cb97c;
-    border-left: 4px solid #2e8b2e;
-    border-radius: 3px;
-    padding: 15px 20px;
-    margin: 20px 0;
-    page-break-inside: avoid;
-  }
-  .analogy-title {
-    font-weight: bold;
-    color: #2e8b2e;
-    margin-bottom: 5px;
-  }
-  .anchor-box {
-    background: #fef5e7;
-    border: 2px solid #d97706;
-    border-radius: 6px;
-    padding: 16px 22px;
-    margin: 25px 0;
-    font-size: 11.5pt;
-    font-style: italic;
-    text-align: center;
-    color: #7a3d00;
-  }
-  .anchor-box strong { font-style: normal; color: #d97706; }
-  table {
-    border-collapse: collapse;
-    width: 100%;
-    margin: 20px 0;
-    font-size: 10.5pt;
-  }
-  th, td {
-    border: 1px solid #ccc;
-    padding: 8px 12px;
-    text-align: left;
-  }
-  th {
-    background: #e0e8f0;
-    font-weight: bold;
-    color: #333;
-    text-align: center;
-  }
-  tr:nth-child(even) { background: #f8f8f5; }
-  td.num { text-align: right; font-family: 'Courier New', monospace; }
-  td.winner { background: #fff3c4 !important; font-weight: bold; }
-  ol, ul { margin-bottom: 15px; padding-left: 30px; }
-  li { margin-bottom: 6px; }
-  .epigraph {
-    font-style: italic;
-    color: #555;
-    border-left: 3px solid #aaa;
-    padding-left: 15px;
-    margin: 30px 40px;
-    font-size: 11pt;
-    line-height: 1.6;
-  }
-  .epigraph-author { text-align: right; font-size: 10pt; color: #777; }
-  .toc {
-    background: #fafafa;
-    border: 1px solid #ddd;
-    padding: 20px 30px;
-    margin: 30px 0;
-    border-radius: 5px;
-  }
-  .toc h3 { margin-top: 0; color: #333; border-bottom: 1px solid #ddd; padding-bottom: 8px; }
-  .toc ol { list-style: none; counter-reset: toc; padding-left: 0; }
-  .toc > ol > li { counter-increment: toc; margin-bottom: 4px; }
-  .toc > ol > li::before { content: counter(toc) ". "; font-weight: bold; color: #0066cc; }
-  .diagram { margin: 25px auto; padding: 20px; text-align: center; page-break-inside: avoid; }
-  .diagram-caption { font-style: italic; font-size: 10pt; color: #555; margin-top: 8px; }
-  .diagram svg { max-width: 100%; }
-
   /* ===== Interactive Calculator ===== */
   .calculator {
     background: #ffffff;
@@ -279,7 +124,7 @@
   /* ===== Side-by-side worked example grid ===== */
   .worked-examples {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 18px 22px;
     margin: 25px 0;
     align-items: start;
@@ -287,7 +132,6 @@
   .wx-col-head {
     padding: 8px 14px;
     font-weight: bold;
-    font-family: 'Helvetica Neue', Arial, sans-serif;
     font-size: 11.5pt;
     border-radius: 4px;
   }
@@ -304,11 +148,10 @@
   .wx-step { padding: 2px 4px; }
   .wx-step p { margin-bottom: 8px; }
   .wx-step table { margin: 8px 0; font-size: 10pt; }
-  .wx-step pre { font-size: 9.5pt; padding: 10px 14px; margin: 8px 0; }
+  .wx-step pre { font-size: 9.5pt; padding: 10px 14px; margin: 8px 0; white-space: pre-wrap; }
   @media (max-width: 760px) {
     .worked-examples { grid-template-columns: 1fr; }
   }
-  .page-break { page-break-before: always; }
 </style>
 </head>
 <body>
@@ -359,7 +202,7 @@ Before any formulas, hold this picture in your head. Every block you launch is a
 
 <ol>
   <li><strong>Max threads per block</strong> &mdash; hardware constant <code>maxThreadsPerBlock</code>. Your block size must fit under it. 512 on GT200, 1024 on everything Fermi and newer.</li>
-  <li><strong>Max resident threads per SM</strong> &mdash; hardware constant <code>maxThreadsPerMultiProcessor</code>. Summed across every block living on one SM, threads can't exceed it. 1024 on GT200, 2048 on Fermi&ndash;Hopper.</li>
+  <li><strong>Max resident threads per SM</strong> &mdash; hardware constant <code>maxThreadsPerMultiProcessor</code>. Summed across every block living on one SM, threads can't exceed it. 1024 on GT200 and Turing, 1536 on Fermi, consumer Ampere and Ada, 2048 on Kepler through Volta, A100 and Hopper.</li>
   <li><strong>Shared memory per SM</strong> &mdash; hardware constant <code>sharedMemPerMultiprocessor</code> (bytes of on-chip scratchpad). The sum of each resident block's shared allocation must fit. 16 KB on GT200, up to 228 KB on Hopper.</li>
   <li><strong>Max resident blocks per SM</strong> &mdash; hardware constant <code>maxBlocksPerMultiProcessor</code>. Even if the other three budgets are generous, the SM refuses more than this many concurrent blocks. 8 on GT200, 16&ndash;32 on modern.</li>
 </ol>
@@ -370,7 +213,7 @@ A fifth hardware limit &mdash; <strong>registers per SM</strong> (<code>regsPerM
 
 <div class="key-concept">
   <div class="key-concept-title">Key concept: the tightest limit always wins</div>
-  Each of the four rules gives you an upper bound on "blocks per SM that can fit." Compute all four. The <em>smallest</em> one is your actual blocksPerSM. If the smallest is 1, you have almost no latency hiding and you should back off some dimension. If the smallest is 4+, you're in a good place.
+  Each of the four rules gives you an upper bound on "blocks per SM that can fit." Compute all four. The <em>smallest</em> one is your actual blocksPerSM. If the smallest is 1, the SM holds a single block: every <code>__syncthreads()</code> stalls all of its warps at once, and the SM idles while that block drains &mdash; back off some dimension. If the smallest is 4+, you're in a good place.
 </div>
 
 <div class="note-box">
@@ -521,7 +364,7 @@ int main() {
 
 <div class="note-box">
   <div class="note-box-title">Why GT200 feels so tight</div>
-  Notice how much smaller GT200's budget is: 16 KB of shared per SM instead of 164 KB, 512 threads per block instead of 1024, 8 blocks per SM instead of 32. Modern GPUs are not just <em>faster</em> &mdash; they have an order of magnitude more "room" on each SM, which is why TILE=32 became the default and why newer kernels don't sweat about shared memory.
+  Notice how much smaller GT200's budget is: 16 KB of shared per SM instead of 164 KB, 512 threads per block instead of 1024, 8 blocks per SM instead of 32. Modern GPUs are not just <em>faster</em> &mdash; they have an order of magnitude more "room" on each SM.
 </div>
 
 <!-- ================================================================== -->
@@ -534,7 +377,7 @@ This is the first decision, and it almost picks itself. Three rules narrow the f
 <ol>
   <li><strong>Must be a multiple of 32</strong> (the warp size). A warp is the actual scheduling unit on a GPU; any thread count not divisible by 32 leaves lanes idle in the last warp. 100 threads wastes 28 lanes. 128 does not.</li>
   <li><strong>Should match the shape of your data access.</strong> For matmul (or any 2D stencil), square: <code>TILE &times; TILE</code>. For 1D element-wise kernels, flat: 128, 256, or 512.</li>
-  <li><strong>Shouldn't be max.</strong> If you pick <code>maxThreadsPerBlock</code> (e.g. 1024), only one or two blocks can live per SM, which starves the scheduler. Smaller blocks (256 or 512) usually let 4&ndash;8 blocks per SM, which is better for latency hiding.</li>
+  <li><strong>Shouldn't be max.</strong> If you pick <code>maxThreadsPerBlock</code> (e.g. 1024), only one or two blocks can live per SM, so every <code>__syncthreads()</code> stalls half or all of the SM's warps at once. Smaller blocks (256 or 512) usually let 4&ndash;8 blocks per SM, so a barrier in one block leaves the others running.</li>
 </ol>
 
 <div class="key-concept">
@@ -545,7 +388,7 @@ This is the first decision, and it almost picks itself. Three rules narrow the f
 </div>
 
 <p>
-Why not 128? It works, but with only 4 warps per block, a single stalled warp is a bigger fraction of your block's progress. Why not 1024? Only 1 or 2 blocks per SM, almost no latency hiding. 256 is the sweet spot.
+Why not 128? It works, but with only 4 warps per block, a single stalled warp is a bigger fraction of your block's progress. Why not 1024? Only 1 or 2 blocks per SM, so each barrier stalls half or all of the SM's warps. 256 is the sweet spot.
 </p>
 
 <!-- ================================================================== -->
@@ -558,7 +401,7 @@ Now you decide the tile size. For the standard matmul pattern we've been using, 
 <pre>sharedBytesPerBlock = 2 &times; TILE&sup2; &times; 4</pre>
 
 <p>
-You want at least 2 (ideally 4+) blocks resident per SM, so that while one block is stalled on a global memory load, another block's warps keep the ALUs busy. Rearranging:
+You want at least 2 (ideally 4+) blocks resident per SM, so that while one block waits at a barrier for its tiles to arrive from global memory, another block's warps keep the ALUs busy. Rearranging:
 </p>
 
 <pre>TILE&sup2;  &le;  shrPSM / (8 &times; desiredBlocksPerSM)
@@ -574,13 +417,13 @@ TILE   &le;  sqrt( shrPSM / (8 &times; desiredBlocksPerSM) )</pre>
     <tr><td>GT200</td><td class="num">16 KB</td><td class="num">4 KB</td><td class="num">22</td><td class="num">16</td></tr>
     <tr><td>GTX 1080</td><td class="num">96 KB</td><td class="num">24 KB</td><td class="num">54</td><td class="num">32</td></tr>
     <tr><td>A100</td><td class="num">164 KB</td><td class="num">41 KB</td><td class="num">71</td><td class="num">32</td></tr>
-    <tr><td>H100</td><td class="num">228 KB</td><td class="num">57 KB</td><td class="num">84</td><td class="num">32 or 64</td></tr>
+    <tr><td>H100</td><td class="num">228 KB</td><td class="num">57 KB</td><td class="num">84</td><td class="num">32</td></tr>
   </tbody>
 </table>
 
 <div class="note-box">
   <div class="note-box-title">Why not just pick the maximum TILE?</div>
-  Three reasons. First, TILE must be a multiple of the warp dimension (so TILE&times;TILE is a multiple of 32), which already rules out most values. Second, a bigger tile means a bigger block (TILE&times;TILE threads), which quickly runs into the thread-per-SM limit and cuts blocks per SM. Third, powers of two (16, 32) align with coalesced memory access patterns and bank-conflict-free shared access; 22 does not. So in practice TILE &isin; {8, 16, 32, 64} almost always.
+  Because shared memory isn't what limits this kernel. A block is TILE&times;TILE threads and can't exceed <code>maxTPB</code>, so TILE &le; 32 (&le; 22 on GT200) &mdash; no higher than the shared-memory maximums in the table, and at TILE = 32 the two tiles take only 8 KB. Within that cap, a bigger block still cuts blocks per SM (the thread-per-SM limit), and powers of two (16, 32) align with coalesced memory access and bank-conflict-free shared access; 22 does not. So in practice TILE &isin; {8, 16, 32}, and 16 on GT200. Bigger effective tiles need each thread to compute several outputs (register tiling), which is beyond this chapter. For kernels that keep more data in shared memory per thread, the budget above is the check that binds.
 </div>
 
 <!-- ================================================================== -->
@@ -635,12 +478,12 @@ Occupancy = 8 &times; 256 / 2048 = <strong>100%</strong>.
 </table>
 
 <p>
-Occupancy = 2 &times; 1024 / 2048 = 100% as well. But only <strong>2 blocks per SM</strong> &mdash; much less latency hiding. If one block stalls, only one other is available to step in. TILE=16 gives 8 blocks per SM: when one stalls, seven others take over. For memory-bound kernels on A100, TILE=16 is usually better for this reason.
+Occupancy = 2 &times; 1024 / 2048 = 100% as well &mdash; the same 64 warps, so the same raw latency hiding. The difference is granularity. With only <strong>2 blocks per SM</strong>, each <code>__syncthreads()</code> stalls half of the SM's warps at once, and the SM refills in 1,024-thread chunks as blocks finish; TILE=16 spreads the same warps across 8 independent blocks. Against that, TILE=32 halves global-memory traffic (see <a href="03_cuda_tiled_memory_chapter.html"><em>Tiled Shared-Memory Kernels</em></a>, &sect;6). Which wins depends on the kernel and the GPU &mdash; measure both.
 </p>
 
 <div class="key-concept">
   <div class="key-concept-title">Rule of thumb</div>
-  Prefer configurations that give you <strong>at least 4 blocks per SM</strong>. 2 is okay. 1 is dangerous. Below 50% occupancy, latency hiding breaks down and your kernel becomes bandwidth-starved.
+  Prefer configurations that give you <strong>at least 4 blocks per SM</strong>. 2 is okay. 1 is dangerous. Start by aiming for 50% occupancy or more: below that, there may be too few warps to hide memory latency, and the kernel becomes latency-bound. But occupancy is a means, not the goal &mdash; kernels with enough independent work per thread run well below 50% (Volkov, 2010).
 </div>
 
 <!-- ================================================================== -->
@@ -659,7 +502,7 @@ For TILE=16 on an A100: 108 &times; 8 = <strong>864 blocks</strong> can run simu
 <h3>6.1 Launched &ne; Resident: the Scheduler Does the Queueing</h3>
 
 <p>
-Before we continue, a point that trips up almost every CUDA learner: <strong>the grid size you pass to <code>&lt;&lt;&lt;grid, block&gt;&gt;&gt;</code> is not the same as what runs on the chip at once.</strong> The hardware limit (<code>concurrentBlocks</code>) only bounds how many blocks are <em>resident</em> on the SMs at any instant. The grid size is just a logical queue of work &mdash; the scheduler drains it in waves, and you can launch up to ~2 billion blocks (the <code>gridDim.x</code> cap of 2<sup>31</sup>&minus;1) if you want.
+As <a href="01_cuda_foundations_primer.html"><em>CUDA Foundations</em></a> (&sect;10) explains, <strong>the grid size you pass to <code>&lt;&lt;&lt;grid, block&gt;&gt;&gt;</code> is not what runs on the chip at once</strong>: <code>concurrentBlocks</code> only bounds how many blocks are <em>resident</em>. The rest of the grid &mdash; up to 2<sup>31</sup>&minus;1 blocks in x &mdash; waits in a queue that the scheduler drains in waves.
 </p>
 
 <p>
@@ -879,19 +722,23 @@ If you want a reasonable starting point without running the calculator, here's w
 
 <table>
   <thead>
-    <tr><th>GPU family</th><th>TILE</th><th>threads/block</th><th>blocks/SM</th><th>Launch (huge matmul)</th></tr>
+    <tr><th>GPU family</th><th>threads/SM</th><th>TILE 16: blocks/SM</th><th>TILE 16: launch</th><th>TILE 32: blocks/SM</th><th>TILE 32: launch</th></tr>
   </thead>
   <tbody>
-    <tr><td>GT200 / Fermi</td><td class="num">16</td><td class="num">256</td><td class="num">4</td><td><code>numSMs &times; 8</code></td></tr>
-    <tr><td>Kepler / Maxwell</td><td class="num">16</td><td class="num">256</td><td class="num">8</td><td><code>numSMs &times; 16</code></td></tr>
-    <tr><td>Pascal / Volta</td><td class="num">16 or 32</td><td class="num">256 or 1024</td><td class="num">8 or 2</td><td><code>numSMs &times; 16</code></td></tr>
-    <tr><td>Turing / Ampere</td><td class="num">16 or 32</td><td class="num">256 or 1024</td><td class="num">8 or 2</td><td><code>numSMs &times; 16</code></td></tr>
-    <tr><td>Ada / Hopper</td><td class="num">32 (or 64 half)</td><td class="num">1024</td><td class="num">2</td><td><code>numSMs &times; 4</code></td></tr>
+    <tr><td>GT200</td><td class="num">1,024</td><td class="num">4</td><td><code>numSMs&nbsp;&times;&nbsp;8</code></td><td class="num">&mdash;</td><td>exceeds the 512-thread block cap</td></tr>
+    <tr><td>Fermi</td><td class="num">1,536</td><td class="num">4</td><td><code>numSMs&nbsp;&times;&nbsp;8</code></td><td class="num">1</td><td><code>numSMs&nbsp;&times;&nbsp;2</code></td></tr>
+    <tr><td>Kepler, Maxwell, Pascal, Volta, A100, H100</td><td class="num">2,048</td><td class="num">8</td><td><code>numSMs&nbsp;&times;&nbsp;16</code></td><td class="num">2</td><td><code>numSMs&nbsp;&times;&nbsp;4</code></td></tr>
+    <tr><td>Turing (RTX 20)</td><td class="num">1,024</td><td class="num">4</td><td><code>numSMs&nbsp;&times;&nbsp;8</code></td><td class="num">1</td><td><code>numSMs&nbsp;&times;&nbsp;2</code></td></tr>
+    <tr><td>RTX 30 and RTX 40 (Ampere, Ada)</td><td class="num">1,536</td><td class="num">6</td><td><code>numSMs&nbsp;&times;&nbsp;12</code></td><td class="num">1</td><td><code>numSMs&nbsp;&times;&nbsp;2</code></td></tr>
   </tbody>
 </table>
 
 <p>
-For element-wise 1D kernels, forget tiles and shared memory. Just use <strong>256 threads per block</strong> and launch <code>numSMs &times; (2048/256) &times; 2</code> blocks with grid-stride. On A100 that's 108 &times; 8 &times; 2 = 1728 blocks regardless of input size.
+Blocks per SM come from the four limits in &sect;5, assuming a lean kernel at about 32 registers per thread (16 on GT200, as in &sect;7). The launch is twice what fits at once, the &sect;6 rule for problems much larger than the chip. For other register counts, use the calculator below.
+</p>
+
+<p>
+For element-wise 1D kernels, forget tiles and shared memory. Just use <strong>256 threads per block</strong> and launch <code>numSMs &times; (maxTPSM / 256) &times; 2</code> blocks with grid-stride. On A100 that's 108 &times; 8 &times; 2 = 1728 blocks regardless of input size.
 </p>
 
 <!-- ================================================================== -->
@@ -942,7 +789,7 @@ Step 3:  blocksPerSM = min of:
             sharedPerSM / sharedPerBlock
             regsPerSM / (regsPerThread &times; threadsPerBlock)
          occupancy = blocksPerSM &times; threadsPerBlock / maxTPSM
-         target occupancy &ge; 50%, preferably &ge; 75%
+         target occupancy &ge; 50% as a starting point, then measure
 
 Step 4:  concurrentBlocks = numSMs &times; blocksPerSM
          if outputTiles &gt;&gt; concurrentBlocks:
@@ -952,8 +799,8 @@ Step 4:  concurrentBlocks = numSMs &times; blocksPerSM
 </pre>
 </div>
 
-<div class="anchor-box">
-  <strong>Remember:</strong><br>
+<div class="key-concept">
+  <div class="key-concept-title">Remember:</div>
   Hardware picks the budget. You pick the tile. The compiler picks the registers. The runtime picks the schedule.<br>
   Your job is to make the four limits balance, so no resource &mdash; threads, warps, shared memory, registers &mdash; is the bottleneck alone.
 </div>
@@ -1220,7 +1067,7 @@ function recompute() {
     const row = $(L.id);
     row.children[0].innerHTML = L.name;
     row.children[1].innerHTML = L.formula;
-    row.children[2].textContent = (L.value >= 9999 ? '&infin;' : L.value);
+    row.children[2].textContent = (L.value >= 9999 ? '∞' : L.value);
     row.classList.remove('winner-row');
     row.children[0].classList.remove('winner');
     row.children[1].classList.remove('winner');
@@ -1241,8 +1088,8 @@ function recompute() {
   $('outBPSM').textContent  = actualBPSM;
   $('outOcc').textContent   = (occupancy * 100).toFixed(1) + '%';
   $('outConc').textContent  = concurrent.toLocaleString();
-  $('outTiles').textContent = outputTiles.toLocaleString() + '  (' + tilesY + ' &times; ' + tilesX + ')';
-  $('outRatio').textContent = ratio.toFixed(1) + '&times;';
+  $('outTiles').textContent = outputTiles.toLocaleString() + '  (' + tilesY + ' × ' + tilesX + ')';
+  $('outRatio').textContent = ratio.toFixed(1) + '×';
 
   // --- decide launch and verdict ---
   let gridLaunch, verdict;

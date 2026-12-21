@@ -3,210 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <title>Primer: CUDA Foundations — A Beginner's Mental Model</title>
-<style>
-  @page {
-    size: A4;
-    margin: 2.5cm 2cm;
-  }
-  body {
-    font-family: 'Georgia', 'Times New Roman', serif;
-    font-size: 12pt;
-    line-height: 1.7;
-    color: #1a1a1a;
-    max-width: 800px;
-    margin: 0 auto;
-    padding: 40px 30px;
-    background: #fff;
-  }
-  h1 {
-    font-size: 26pt;
-    margin-top: 5px;
-    margin-bottom: 30px;
-    color: #111;
-    border-bottom: 1px solid #999;
-    padding-bottom: 15px;
-  }
-  h2 {
-    font-size: 18pt;
-    margin-top: 40px;
-    margin-bottom: 15px;
-    color: #222;
-    border-left: 4px solid #0066cc;
-    padding-left: 12px;
-  }
-  h3 {
-    font-size: 14pt;
-    margin-top: 30px;
-    margin-bottom: 10px;
-    color: #333;
-  }
-  p { text-align: justify; margin-bottom: 12px; }
-  pre {
-    background: #f5f5f0;
-    border: 1px solid #ddd;
-    border-left: 4px solid #0066cc;
-    padding: 15px 20px;
-    font-family: 'Courier New', monospace;
-    font-size: 10pt;
-    line-height: 1.5;
-    overflow-x: auto;
-    margin: 20px 0;
-    border-radius: 3px;
-  }
-  code {
-    font-family: 'Courier New', monospace;
-    font-size: 10pt;
-    background: #f0f0eb;
-    padding: 1px 4px;
-    border-radius: 2px;
-  }
-  .diagram {
-    margin: 25px auto;
-    padding: 20px;
-    text-align: center;
-    page-break-inside: avoid;
-  }
-  .diagram-caption {
-    font-style: italic;
-    font-size: 10pt;
-    color: #555;
-    margin-top: 8px;
-    text-align: center;
-  }
-  .diagram svg { max-width: 100%; }
-  .key-concept {
-    background: #e8f4f8;
-    border: 2px solid #0066cc;
-    border-radius: 6px;
-    padding: 18px 22px;
-    margin: 25px 0;
-    page-break-inside: avoid;
-  }
-  .key-concept-title {
-    font-weight: bold;
-    color: #0066cc;
-    font-size: 11pt;
-    margin-bottom: 8px;
-    text-transform: uppercase;
-    letter-spacing: 1px;
-  }
-  .note-box {
-    background: #fff8e1;
-    border: 1px solid #f0c040;
-    border-left: 4px solid #f0a000;
-    border-radius: 3px;
-    padding: 15px 20px;
-    margin: 20px 0;
-    page-break-inside: avoid;
-  }
-  .note-box-title {
-    font-weight: bold;
-    color: #b37700;
-    margin-bottom: 5px;
-  }
-  .analogy {
-    background: #f0fff0;
-    border: 1px solid #7cb97c;
-    border-left: 4px solid #2e8b2e;
-    border-radius: 3px;
-    padding: 15px 20px;
-    margin: 20px 0;
-    page-break-inside: avoid;
-  }
-  .analogy-title {
-    font-weight: bold;
-    color: #2e8b2e;
-    margin-bottom: 5px;
-  }
-  .myth-box {
-    background: #fdecea;
-    border: 1px solid #f1a9a0;
-    border-left: 4px solid #c0392b;
-    border-radius: 3px;
-    padding: 14px 20px;
-    margin: 18px 0;
-  }
-  .myth-title {
-    font-weight: bold;
-    color: #c0392b;
-    margin-bottom: 4px;
-  }
-  .truth-box {
-    background: #e8f5e9;
-    border: 1px solid #a5d6a7;
-    border-left: 4px solid #2e7d32;
-    border-radius: 3px;
-    padding: 14px 20px;
-    margin: 8px 0 20px 0;
-  }
-  .truth-title {
-    font-weight: bold;
-    color: #2e7d32;
-    margin-bottom: 4px;
-  }
-  table {
-    border-collapse: collapse;
-    width: 100%;
-    margin: 20px 0;
-    font-size: 10.5pt;
-  }
-  th, td {
-    border: 1px solid #ccc;
-    padding: 8px 12px;
-    text-align: left;
-  }
-  th {
-    background: #e0e8f0;
-    font-weight: bold;
-    color: #333;
-    text-align: center;
-  }
-  tr:nth-child(even) { background: #f8f8f5; }
-  ol, ul { margin-bottom: 15px; padding-left: 30px; }
-  li { margin-bottom: 6px; }
-  .epigraph {
-    font-style: italic;
-    color: #555;
-    border-left: 3px solid #aaa;
-    padding-left: 15px;
-    margin: 30px 40px;
-    font-size: 11pt;
-    line-height: 1.6;
-  }
-  .epigraph-author {
-    text-align: right;
-    font-size: 10pt;
-    color: #777;
-  }
-  .toc {
-    background: #fafafa;
-    border: 1px solid #ddd;
-    padding: 20px 30px;
-    margin: 30px 0;
-    border-radius: 5px;
-  }
-  .toc h3 {
-    margin-top: 0;
-    color: #333;
-    border-bottom: 1px solid #ddd;
-    padding-bottom: 8px;
-  }
-  .toc ol {
-    list-style: none;
-    counter-reset: toc;
-    padding-left: 0;
-  }
-  .toc > ol > li {
-    counter-increment: toc;
-    margin-bottom: 4px;
-  }
-  .toc > ol > li::before {
-    content: counter(toc) ". ";
-    font-weight: bold;
-    color: #0066cc;
-  }
-  .page-break { page-break-before: always; }
-</style>
+<link rel="stylesheet" href="cuda.css">
 </head>
 <body>
 
@@ -218,17 +15,18 @@
 </div>
 
 <p>
-This primer answers three questions that trip up almost every CUDA beginner:
+This primer answers four questions that trip up almost every CUDA beginner:
 </p>
 
 <ol>
-  <li>When a kernel runs, <strong>who can see what</strong>? Which variables are private to one thread, which are shared, which are visible everywhere?</li>
+  <li>How is a kernel's work split up, and how does each thread know <strong>which piece of the data is its own</strong>?</li>
+  <li>When a kernel runs, <strong>who can see what</strong>? Which variables are private to one thread, which are shared, which are visible everywhere — and how fast is each kind of memory?</li>
   <li>When we say "the threads cooperate," what is physically happening? How can one thread get data that <em>another</em> thread wrote?</li>
-  <li>How does the GPU actually schedule all those thousands of threads? Does it "context switch" like an operating system?</li>
+  <li>How does the GPU actually schedule all those thousands of threads? Does it "context switch" like an operating system, and how many threads can it hold at once?</li>
 </ol>
 
 <p>
-Once these three questions click, the other chapters — grid-stride loops, shared-memory tiling, cooperative loads, boundary padding — should be easier to follow. Read this primer first, then go back to the other chapters.
+Once these four click, the rest of the series — grid-stride loops, shared-memory tiling, a worked example and launch design — builds directly on them.
 </p>
 
 <div class="toc">
@@ -238,11 +36,12 @@ Once these three questions click, the other chapters — grid-stride loops, shar
     <li>What Each Thread Owns For Itself</li>
     <li>What Threads in the Same Block Share</li>
     <li>What Everybody Shares (Global Memory)</li>
-    <li>The Visibility Table — Who Can See What</li>
-    <li>How Threads "Talk" — The Whiteboard Mechanism</li>
+    <li>The Memory Hierarchy — Who Can See What, and How Fast</li>
+    <li>How Threads Talk</li>
     <li>Why Threads in Different Blocks Can't Talk</li>
     <li>Warps — How the GPU Really Runs 32 Threads at a Time</li>
     <li>Context Switching</li>
+    <li>Launched vs. Resident — and Occupancy</li>
     <li>A Tiny Cooperative Example</li>
     <li>Common Misconceptions, Cleared Up</li>
     <li>Summary</li>
@@ -258,9 +57,57 @@ A CUDA kernel launch creates a huge collection of lightweight "workers." To keep
 
 <ol>
   <li><strong>Thread</strong> — a single worker. It runs the kernel code once, start to finish. It has its own small set of private variables (registers) and its own unique ID.</li>
-  <li><strong>Block</strong> — a group of threads (up to 1,024 of them) that run together on the same hardware unit (an "SM"). Threads in the same block can <em>cooperate</em>: they can share a small, fast scratchpad and they can wait for each other at barriers.</li>
+  <li><strong>Block</strong> — a group of threads (up to 1,024 of them) that run together on the same hardware unit, a <strong>streaming multiprocessor</strong> (SM). Threads in the same block can <em>cooperate</em>: they can share a small, fast scratchpad and they can wait for each other at barriers.</li>
   <li><strong>Grid</strong> — the entire collection of blocks that one kernel launch creates. There can be millions of blocks in a grid. Blocks in the same grid cannot talk to each other during the kernel.</li>
 </ol>
+
+<p>
+An SM is one of the GPU's processing units, with its own registers, shared memory and warp schedulers (§8–§9). A GPU has from tens to more than a hundred of them — an A100 has 108 — and each SM runs threads from several blocks at once.
+</p>
+
+<p>
+Blocks and grids can be shaped in one, two or three dimensions — a line, a rectangle or a box of threads — to match the shape of the data. Inside the kernel, four built-in variables tell each thread where it sits:
+</p>
+
+<table>
+  <tr>
+    <th>Variable</th>
+    <th>Type</th>
+    <th>Meaning</th>
+  </tr>
+  <tr>
+    <td><code>threadIdx.x/y/z</code></td>
+    <td><code>uint3</code></td>
+    <td>This thread's position <em>within its block</em></td>
+  </tr>
+  <tr>
+    <td><code>blockIdx.x/y/z</code></td>
+    <td><code>uint3</code></td>
+    <td>This block's position <em>within the grid</em></td>
+  </tr>
+  <tr>
+    <td><code>blockDim.x/y/z</code></td>
+    <td><code>dim3</code></td>
+    <td>The size of each block (number of threads per block in each dimension)</td>
+  </tr>
+  <tr>
+    <td><code>gridDim.x/y/z</code></td>
+    <td><code>dim3</code></td>
+    <td>The size of the grid (number of blocks in each dimension)</td>
+  </tr>
+</table>
+
+<p>
+Together they give each thread a unique <strong>global index</strong>, which it uses to pick its share of the data. In one dimension:
+</p>
+
+<pre>
+int i = blockIdx.x * blockDim.x + threadIdx.x;
+</pre>
+
+<p>
+With 256 threads per block, thread 5 of block 2 gets <code>i = 2 × 256 + 5 = 517</code>. The next chapter, <em>Grid-Stride Loops</em>, starts from this formula.
+</p>
 
 <!-- ================================================================== -->
 <h2>2. What Each Thread Owns For Itself</h2>
@@ -311,14 +158,62 @@ Then there is <strong>global memory</strong> — the big DRAM chips soldered to 
 </p>
 
 <p>
-The trade-off: global memory is <em>slow</em>. 20× to 40× slower than shared memory. This is exactly the bottleneck that the tiling chapter addressed.
+The trade-off: global memory is <em>slow</em>. 20× to 40× slower than shared memory. This is exactly the bottleneck that <em>Tiled Shared-Memory Kernels</em> attacks.
 </p>
 
 <!-- ================================================================== -->
-<h2>5. The Visibility Table — Who Can See What</h2>
+<h2>5. The Memory Hierarchy — Who Can See What, and How Fast</h2>
 
 <p>
-Here is a reference table worth coming back to as you work through the other chapters.
+Figure 5.1 puts these memories in one picture, with their sizes and latencies. It adds one level you never program directly: the <strong>L2 cache</strong>, a few megabytes shared by all SMs, which keeps recently used global-memory data closer to the SMs. Shared memory and the SM's L1 cache are carved from the same on-chip SRAM, hence the "Shared Memory / L1" label.
+</p>
+
+<div class="diagram">
+  <svg width="720" height="340" viewBox="0 0 720 340">
+    <text x="360" y="22" text-anchor="middle" font-size="15" font-weight="bold" fill="#333">The GPU Memory Hierarchy</text>
+
+    <!-- Pyramid, widest at bottom = largest/slowest -->
+    <!-- Global memory -->
+    <polygon points="60,290 660,290 600,240 120,240" fill="#ffcdd2" stroke="#c62828" stroke-width="2"/>
+    <text x="360" y="272" text-anchor="middle" font-size="13" font-weight="bold" fill="#b71c1c">Global Memory (DRAM)</text>
+    <text x="360" y="286" text-anchor="middle" font-size="9" fill="#555">several GB &nbsp;·&nbsp; ~400–800 cycles &nbsp;·&nbsp; visible to all threads</text>
+
+    <!-- L2 cache -->
+    <polygon points="120,240 600,240 540,190 180,190" fill="#ffe0b2" stroke="#e65100" stroke-width="2"/>
+    <text x="360" y="220" text-anchor="middle" font-size="12" font-weight="bold" fill="#bf360c">L2 Cache</text>
+    <text x="360" y="234" text-anchor="middle" font-size="9" fill="#555">few MB &nbsp;·&nbsp; ~200 cycles &nbsp;·&nbsp; shared across all SMs</text>
+
+    <!-- Shared memory / L1 -->
+    <polygon points="180,190 540,190 480,140 240,140" fill="#c8e6c8" stroke="#2e7d32" stroke-width="2"/>
+    <text x="360" y="170" text-anchor="middle" font-size="12" font-weight="bold" fill="#1b5e20">Shared Memory  /  L1</text>
+    <text x="360" y="184" text-anchor="middle" font-size="9" fill="#555">16–228 KB per SM &nbsp;·&nbsp; ~20–30 cycles &nbsp;·&nbsp; shared by one block</text>
+
+    <!-- Registers -->
+    <polygon points="240,140 480,140 420,90 300,90" fill="#bbdefb" stroke="#1565c0" stroke-width="2"/>
+    <text x="360" y="120" text-anchor="middle" font-size="12" font-weight="bold" fill="#0d47a1">Registers</text>
+    <text x="360" y="134" text-anchor="middle" font-size="9" fill="#555">64–256 KB per SM &nbsp;·&nbsp; 1 cycle &nbsp;·&nbsp; private</text>
+
+    <!-- Apex -->
+    <polygon points="300,90 420,90 360,55" fill="#fff" stroke="#999" stroke-width="1" stroke-dasharray="3,3"/>
+    <text x="360" y="78" text-anchor="middle" font-size="9" fill="#999">faster &amp; smaller</text>
+
+    <!-- Right side: speed vs capacity gradient arrows -->
+    <defs>
+      <marker id="arr_down" markerWidth="10" markerHeight="8" refX="10" refY="4" orient="auto">
+        <polygon points="0 0, 10 4, 0 8" fill="#555"/>
+      </marker>
+    </defs>
+    <line x1="685" y1="70" x2="685" y2="300" stroke="#555" stroke-width="1.5" marker-end="url(#arr_down)"/>
+    <text x="700" y="100" font-size="10" fill="#555" transform="rotate(90 700 100)">larger · slower · farther</text>
+
+    <!-- Left side: annotation -->
+    <text x="35" y="290" font-size="9" fill="#555" text-anchor="middle" transform="rotate(-90 35 290)">latency ↑</text>
+  </svg>
+  <div class="diagram-caption">Figure 5.1 — A rough picture of the GPU memory hierarchy. Each level trades size for speed. Global memory is roughly <em>twenty to forty times slower</em> than shared memory.</div>
+</div>
+
+<p>
+The table below shows the same picture from the code's side: where each kind of variable lives, who can see it and how long it lasts. It is worth coming back to as you work through the other chapters.
 </p>
 
 <table>
@@ -341,21 +236,21 @@ Here is a reference table worth coming back to as you work through the other cha
     <td>Shared memory</td>
     <td>Every thread in this one block</td>
     <td>Until the block finishes</td>
-    <td>Fast (~20 cycles)</td>
+    <td>Fast (~20–30 cycles)</td>
   </tr>
   <tr>
     <td><code>float* A</code> (kernel arg)</td>
     <td>Global memory (pointed to)</td>
     <td>Every thread in every block</td>
     <td>Until the host frees it</td>
-    <td>Slow (~500 cycles)</td>
+    <td>Slow (~400–800 cycles)</td>
   </tr>
   <tr>
     <td>Kernel arguments like <code>int M</code></td>
-    <td>Register (copied in at launch)</td>
+    <td>Constant memory (cached)</td>
     <td>Every thread (same value)</td>
-    <td>Until the thread finishes</td>
-    <td>Fastest</td>
+    <td>For the duration of the kernel</td>
+    <td>Fast (cached)</td>
   </tr>
   <tr>
     <td><code>threadIdx.x</code>, <code>blockIdx.x</code></td>
@@ -377,7 +272,7 @@ Here is a reference table worth coming back to as you work through the other cha
 </div>
 
 <!-- ================================================================== -->
-<h2>6. How Threads "Talk" — The Whiteboard Mechanism</h2>
+<h2>6. How Threads Talk</h2>
 
 <p>
 The thing to note is that <strong>thread A never reaches into thread B</strong>. Threads do not have access to each other's registers. They do not call each other. They do not pass messages directly.
@@ -492,11 +387,11 @@ What they do is use a <strong>common piece of memory</strong> that both of them 
 <h2>7. Why Threads in Different Blocks Can't Talk</h2>
 
 <p>
-Each block runs on <em>one</em> SM. Each SM has <em>its own</em> shared-memory hardware — a few tens of kilobytes of SRAM physically wired into the SM. When you declare <code>__shared__ float t[16]</code>, the compiler allocates space in the shared-memory hardware of whichever SM the block happens to land on. A block running on SM #3 and a block running on SM #17 are using <em>physically different pieces of silicon</em> for their shared memory. There is simply no wire connecting them.
+Each block runs on <em>one</em> SM. Each SM has <em>its own</em> shared-memory hardware — 16 to 228 KB of SRAM, depending on the GPU, physically wired into the SM. When you declare <code>__shared__ float t[16]</code>, the compiler allocates space in the shared-memory hardware of whichever SM the block happens to land on. A block running on SM #3 and a block running on SM #17 are using <em>physically different pieces of silicon</em> for their shared memory. There is simply no wire connecting them.
 </p>
 
 <p>
-Similarly, <code>__syncthreads()</code> is a barrier wired into the SM; it can only coordinate threads that are co-located on that SM in that block. There is no cross-SM barrier.
+Similarly, <code>__syncthreads()</code> is a barrier wired into the SM; it can only coordinate threads that are co-located on that SM in that block. There is no cross-SM barrier. (Two advanced features relax these rules: cooperative launches provide a grid-wide barrier, <code>grid.sync()</code>, and on Hopper GPUs, blocks in the same thread-block cluster can read each other's shared memory. Both are beyond the scope of these chapters.)
 </p>
 
 <div class="note-box">
@@ -547,7 +442,7 @@ All 32 threads of a warp execute <strong>the same instruction at the same time</
     </g>
     <text x="90" y="85" font-size="7" fill="#555">T0</text>
     <text x="390" y="85" font-size="7" fill="#555">T15</text>
-    <text x="710" y="85" font-size="7" fill="#555">T31</text>
+    <text x="708" y="85" font-size="7" fill="#555">T31</text>
 
     <!-- A single instruction being broadcast to all 32 -->
     <rect x="200" y="110" width="320" height="30" rx="4" fill="#fff3e0" stroke="#e65100" stroke-width="2"/>
@@ -580,7 +475,7 @@ This has two consequences that bite beginners:
 </p>
 
 <ol>
-  <li><strong>Make your block sizes multiples of 32.</strong> If you launch a block of 100 threads, the hardware still bundles them into 4 warps of 32 — but the 4th warp only has 28 "real" threads; the other 4 are wasted. Block sizes of 128, 256, or 512 are classic sweet spots.</li>
+  <li><strong>Make your block sizes multiples of 32.</strong> If you launch a block of 100 threads, the hardware still bundles them into 4 warps of 32 — but the 4th warp only has 4 "real" threads; the other 28 are wasted. Block sizes of 128, 256, or 512 are classic sweet spots.</li>
   <li><strong>If threads in a warp take different branches of an <code>if</code>, they run them serially.</strong> This is called "warp divergence." Not catastrophic, but keep <code>if</code>-statements light inside the inner loop of a hot kernel.</li>
 </ol>
 
@@ -588,7 +483,7 @@ This has two consequences that bite beginners:
 <h2>9. Context Switching</h2>
 
 <p>
-Here's the question you asked: <em>"When one warp is waiting, does the GPU context switch to another warp like an OS?"</em>
+A natural question at this point: <em>"When one warp is waiting, does the GPU context switch to another warp like an OS?"</em>
 </p>
 
 <p>
@@ -596,7 +491,7 @@ The short answer is: <strong>yes, the warp scheduler picks a different warp when
 </p>
 
 <p>
-Each SM has enough physical register space to hold the complete state of <em>many warps at once</em> — typically up to 32 or 48 resident warps on older architectures, 64 on modern ones. When the kernel launches, the SM parcels out its register file: warp 0 gets its slice, warp 1 gets its slice, and so on, up to however many fit. Those register slices then <em>stay put</em> until each warp finishes.
+Each SM has enough physical register space to hold the complete state of <em>many warps at once</em> — up to 32, 48 or 64 resident warps (1,024, 1,536 or 2,048 threads), depending on the GPU. When the kernel launches, the SM parcels out its register file: warp 0 gets its slice, warp 1 gets its slice, and so on, up to however many fit. Those register slices then <em>stay put</em> until each warp finishes.
 </p>
 
 <p>
@@ -689,8 +584,23 @@ In each cycle, the SM's hardware scheduler looks at all resident warps and asks:
 </div>
 
 <!-- ================================================================== -->
+<h2>10. Launched vs. Resident — and Occupancy</h2>
+
+<p>
+"Launch lots of threads" hides a distinction between two numbers. <strong>Launched</strong> is how many blocks you ask for in <code>&lt;&lt;&lt;numBlocks, threadsPerBlock&gt;&gt;&gt;</code> — up to 2<sup>31</sup>&minus;1 in the x dimension. <strong>Resident</strong> is how many are actually on the SMs at one moment, with their registers and shared memory allocated. Each SM holds only so many threads (§9), so a large launch does not all run at once. The blocks that fit start right away; the rest wait in a queue, and each time a block finishes, the hardware starts a waiting one in its place.
+</p>
+
+<p>
+An A100, for example, has 108 SMs that each hold up to 2,048 threads, so at most 221,184 of its threads are resident at any moment. Launch a million and the rest wait their turn. Only resident warps can hide each other's latency (§9); a block still in the queue does nothing for the warps on the chip.
+</p>
+
+<p>
+<strong>Occupancy</strong> measures how full an SM is: resident warps divided by the most the SM can hold. An A100 SM holds 64 warps, so 48 resident warps is 75% occupancy. Higher occupancy gives the scheduler more warps to choose from, but it is a means, not a goal. Four limits decide it — threads per SM, blocks per SM, registers and shared memory — and <a href="06_cuda_launch_design_chapter.html"><em>Designing Launch Dimensions</em></a> works through them.
+</p>
+
+<!-- ================================================================== -->
 <div class="page-break"></div>
-<h2>10. A Tiny Cooperative Example</h2>
+<h2>11. A Tiny Cooperative Example</h2>
 
 <p>
 Let's put the whole mental model to work with the smallest possible cooperative kernel: a 4-thread block sums the array <code>[10, 20, 30, 40]</code> to produce 100. Each thread handles one element.
@@ -758,7 +668,7 @@ But notice: thread 0 did <em>not</em> contact thread 1. It did <em>not</em> peek
 </p>
 
 <!-- ================================================================== -->
-<h2>11. Common Misconceptions, Cleared Up</h2>
+<h2>12. Common Misconceptions, Cleared Up</h2>
 
 <div class="myth-box">
   <div class="myth-title">Misconception 1</div>
@@ -802,7 +712,7 @@ But notice: thread 0 did <em>not</em> contact thread 1. It did <em>not</em> peek
 </div>
 <div class="truth-box">
   <div class="truth-title">Truth</div>
-  Shared memory is a limited resource (48 KB to ~164 KB per SM, depending on the architecture). If a block uses too much of it, fewer blocks can run concurrently on an SM, hurting occupancy. Use shared memory only for data that is actually reused across threads.
+  Shared memory is a limited resource (16 KB to 228 KB per SM, depending on the architecture). If a block uses too much of it, fewer blocks can run concurrently on an SM, hurting occupancy. Use shared memory only for data that is actually reused across threads.
 </div>
 
 <div class="myth-box">
@@ -811,11 +721,11 @@ But notice: thread 0 did <em>not</em> contact thread 1. It did <em>not</em> peek
 </div>
 <div class="truth-box">
   <div class="truth-title">Truth</div>
-  <code>__syncthreads()</code> only syncs threads <em>within one block</em>. There is no built-in intra-kernel barrier across all blocks. If you need every thread in the grid to finish before the next step starts, split your work into two kernel launches — the implicit boundary between kernels is the global barrier.
+  <code>__syncthreads()</code> only syncs threads <em>within one block</em>. In an ordinary launch there is no barrier across all blocks (§7 names the advanced exception). If you need every thread in the grid to finish before the next step starts, split your work into two kernel launches — the implicit boundary between kernels is the global barrier.
 </div>
 
 <!-- ================================================================== -->
-<h2>12. Summary</h2>
+<h2>13. Summary</h2>
 
 <p>
 Here is the mental model you now have:
@@ -823,22 +733,24 @@ Here is the mental model you now have:
 
 <ol>
   <li>A kernel launch creates a <strong>grid of blocks of threads</strong>. There are millions of threads potentially.</li>
-  <li>Each <strong>thread</strong> has its own registers (the private stuff). It has a unique ID so it knows what data to work on.</li>
+  <li>Each <strong>thread</strong> has its own registers (the private stuff). Its built-in IDs (<code>threadIdx</code>, <code>blockIdx</code>, <code>blockDim</code>) give it a unique global index, so it knows what data to work on.</li>
   <li>Threads in the <strong>same block</strong> can cooperate: they share a small, fast <code>__shared__</code> scratchpad, and they can synchronize with <code>__syncthreads()</code>.</li>
   <li>Threads in <strong>different blocks</strong> cannot talk directly. They each have their own private shared memory. For cross-block coordination you must use <strong>global memory</strong> and typically separate kernel launches.</li>
   <li>When a thread wants data "from" another thread in its block, what really happens is: the other thread wrote a value into shared memory, there was a barrier, and now this thread reads that same shared memory slot.</li>
   <li>The hardware groups threads into <strong>warps</strong> of 32. It schedules warps, not individual threads.</li>
   <li>Many warps are resident on the same SM at once, with their full register state intact. When one warp stalls, the scheduler picks another ready warp — this is <strong>zero-overhead warp scheduling</strong>, not an OS context switch.</li>
+  <li>A launch can ask for far more blocks than the GPU holds at once. The rest wait in a queue until an SM frees up, and <strong>occupancy</strong> — resident warps divided by the SM's maximum — measures how full each SM is.</li>
 </ol>
 
 <p>
-Now read the three main chapters:
+The rest of the series builds on this model, in this order:
 </p>
 
 <ol>
-  <li><strong>Grid-Stride Loops</strong> — how a fixed number of threads can cover an arbitrarily large dataset, correctly.</li>
-  <li><strong>Tiled Shared-Memory Kernels</strong> — how to make the same kernel <em>fast</em> by reusing data in shared memory.</li>
-  <li><strong>The Worked Example on GT200</strong> — how both patterns combine in one real kernel.</li>
+  <li><a href="02_cuda_grid_stride_chapter.html"><strong>Grid-Stride Loops</strong></a> — how a fixed number of threads can cover an arbitrarily large dataset, correctly.</li>
+  <li><a href="03_cuda_tiled_memory_chapter.html"><strong>Tiled Shared-Memory Kernels</strong></a> — how to make the same kernel <em>fast</em> by reusing data in shared memory.</li>
+  <li><a href="04_cuda_combined_example_chapter.html"><strong>A Worked Example</strong></a> — how both patterns combine in one real kernel, traced by hand.</li>
+  <li><a href="06_cuda_launch_design_chapter.html"><strong>Designing Launch Dimensions</strong></a> — how to choose block, tile and grid sizes from the hardware's limits.</li>
 </ol>
 
 <hr style="margin-top: 50px; border: none; border-top: 2px solid #333;"/>
@@ -846,7 +758,7 @@ Now read the three main chapters:
 End of Primer — CUDA Foundations
 </p>
 
-<dev>
+<div>
  <a href="index.html" style="color:#0066cc">&larr; CUDA chapter index</a>
 </div>
 <div id="ai-disclaimer-banner" style="margin:60px auto 40px;padding-top:20px;border-top:1px solid #ddd;max-width:880px;font-family:'Helvetica Neue',Arial,sans-serif;font-size:10.5pt;color:#555;line-height:1.6">
