@@ -2,12 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>A Worked Example — Combined Tiled + Grid-Strided Matmul on GT200</title>
+<title>Worked Example — Tiled + Grid-Stride Matmul, Traced by Hand</title>
 <link rel="stylesheet" href="cuda.css">
 </head>
 <body>
 
-<h1>A Worked Example: Combined Tiled + Grid-Strided Matmul on GT200</h1>
+<h1>Worked Example: Tiled + Grid-Stride Matmul, Traced by Hand</h1>
 
 <div class="epigraph">
   "Nothing clarifies an abstraction like a small, concrete example you can trace by hand on the back of an envelope."
@@ -19,7 +19,7 @@ This chapter ties the previous two chapters together with a single end-to-end wo
 </p>
 
 <ol>
-  <li>Pin down a small, concrete problem on the venerable NVIDIA <strong>GT200</strong> (Tesla, 2008; the chip behind the GeForce GTX 280) — a chip whose budget is tight enough that the block-level grid-stride loop isn't a style choice, it's unavoidable.</li>
+  <li>Pin down a small, concrete problem and launch fewer blocks than there are output tiles, so the block-level grid-stride loop has to iterate.</li>
   <li>Set up a <em>small, rectangular</em> matrix multiplication whose dimensions do <em>not</em> align neatly with the tile size, so that boundary edge cases are unavoidable.</li>
   <li>Walk, by hand, through a kernel that uses both a <strong>block-level grid-stride loop</strong> (outer) and a <strong>thread-level shared-memory tile</strong> (inner), computing one real output value step by step.</li>
 </ol>
@@ -50,12 +50,7 @@ This chapter ties the previous two chapters together with a single end-to-end wo
       </ol>
     </li>
     <li>The Complete Kernel</li>
-    <li>End-to-End Trace Tables
-      <ol>
-        <li>A Clean Interior Tile &mdash; Tile (0, 0)</li>
-        <li>The Hardest Tile &mdash; Tile (2, 3)</li>
-      </ol>
-    </li>
+    <li>A Clean Interior Tile &mdash; Tile (0, 0)</li>
     <li>Summary: Two Axes, One Kernel</li>
   </ol>
 </div>
@@ -64,24 +59,20 @@ This chapter ties the previous two chapters together with a single end-to-end wo
 <h2>1. Setup &mdash; Problem and Launch Parameters</h2>
 
 <p>
-We run the whole example on the NVIDIA <strong>GT200</strong> (Tesla, 2008). GT200's budget is tight &mdash; 16 KB shared memory per SM, 1024 resident threads per SM, 8 resident blocks per SM &mdash; tight enough that any realistic workload has far more output tiles than concurrent blocks. That forces the grid-stride outer loop to do real work, which is exactly the pattern we want to see in action.
-</p>
-
-<p>
-We take the launch parameters as <strong>given</strong>. The reasoning behind each choice &mdash; the four hardware limits, how to size threads-per-block, how to pick <code>TILE</code> from the shared-memory budget, how to size the grid &mdash; is the subject of <a href="06_cuda_launch_design_chapter.html">Chapter 06: Designing Launch Dimensions</a>. Here, we just run the kernel.
+We take the launch parameters as <strong>given</strong>: this chapter traces what the kernel does with them, not how they were chosen.
 </p>
 
 <div class="key-concept">
   <div class="key-concept-title">Launch parameters for this walk-through</div>
   <ul>
-    <li><strong>Tile size</strong> <code>T = 2</code> &mdash; each shared-memory tile is 2 &times; 2 floats = 16 bytes. Two tiles (<code>As</code>, <code>Bs</code>) = 32 bytes of shared memory per block. Comically small, which makes every load easy to read.</li>
+    <li><strong>Tile size</strong> <code>T = 2</code> &mdash; each shared-memory tile is 2 &times; 2 floats = 16 bytes. Two tiles (<code>As</code>, <code>Bs</code>) = 32 bytes of shared memory per block, small enough that every load is easy to follow.</li>
     <li><strong>Threads per block</strong> <code>(T, T) = (2, 2) = 4 threads</code> &mdash; one thread per element of the output tile.</li>
     <li><strong>Blocks</strong> <code>(2, 2) = 4 blocks</code> &mdash; deliberately fewer blocks than output tiles, so the outer grid-stride loop is forced to iterate.</li>
   </ul>
 </div>
 
 <p>
-Why "fewer blocks than output tiles" matters: we will see in &sect;3.1 that the 5 &times; 7 output matrix splits into a 3 &times; 4 grid of tiles &mdash; 12 tiles total. With only 4 blocks launched, each block must own <em>multiple</em> output tiles. That's the block-level grid-stride loop of Section 3. On a real GT200 workload you'd pick <code>T = 16</code>, 256 threads per block, and ~240 blocks (twice the 120 that fit at once); the math scales directly from what we are about to trace.
+Why "fewer blocks than output tiles" matters: we will see in &sect;3.1 that the 5 &times; 7 output matrix splits into a 3 &times; 4 grid of tiles &mdash; 12 tiles total. With only 4 blocks launched, each block must own <em>multiple</em> output tiles. That's the block-level grid-stride loop of Section 3. A real launch would use <code>T = 16</code>, 256 threads per block, and about twice as many blocks as the GPU holds at once (<a href="02_cuda_grid_stride_chapter.html"><em>Grid-Stride Loops</em></a>, §8.3); the math scales directly from what we are about to trace.
 </p>
 
 <!-- ================================================================== -->
@@ -293,7 +284,7 @@ Why this exact shape?
     <text x="45" y="291" font-size="10" fill="#333" font-family="Courier New">C[r, c] = A[r,0]·1 + A[r,1]·2 + A[r,2]·3 + A[r,3]·4</text>
     <text x="93" y="309" font-size="10" fill="#333" font-family="Courier New">→ row 0: 30, row 1: 70, row 2: 110, row 3: 150, row 4: 190.</text>
   </svg>
-  <div class="diagram-caption">Figure 3.1 — The concrete inputs we will trace. B is constructed so that every column of B is identical, which makes every column of C identical too. This isn't a limitation of the algorithm; it's a choice that makes hand-verification trivial — we only need to remember one number per row of C.</div>
+  <div class="diagram-caption">Figure 2.1 — The concrete inputs we will trace. B is constructed so that every column of B is identical, which makes every column of C identical too. This isn't a limitation of the algorithm; it's a choice that makes hand-verification trivial — we only need to remember one number per row of C.</div>
 </div>
 
 <h3>2.2 The Expected Answer</h3>
@@ -395,7 +386,7 @@ Output matrix C is 5 × 7. With T = 2, the number of row-tiles is <code>ceil(5/2
       <rect x="240" y="180" width="40" height="28" fill="#90caf9" stroke="#1565c0"/><text x="260" y="198">190</text>
       <rect x="280" y="180" width="40" height="28" fill="#a5d6a7" stroke="#2e7d32"/><text x="300" y="198">190</text>
       <rect x="320" y="180" width="40" height="28" fill="#a5d6a7" stroke="#2e7d32"/><text x="340" y="198">190</text>
-      <rect x="360" y="180" width="40" height="28" fill="#66bb6a" stroke="#2e7d32" stroke-width="2"/><text x="380" y="198" fill="#fff" font-weight="bold">190</text>
+      <rect x="360" y="180" width="40" height="28" fill="#90caf9" stroke="#1565c0"/><text x="380" y="198" fill="#c62828" font-weight="bold">190</text>
       <rect x="400" y="180" width="40" height="28" fill="#f5f5f5" stroke="#999" stroke-dasharray="3,2"/><text x="420" y="198" fill="#999">pad</text>
 
       <!-- Row 5 (padded row) -->
@@ -429,6 +420,9 @@ Output matrix C is 5 × 7. With T = 2, the number of row-tiles is <code>ceil(5/2
       <rect x="360" y="180" width="80" height="50"/>
     </g>
 
+    <!-- Trace target C[4,6], drawn after the tile borders so the outline stays visible -->
+    <rect x="361" y="181" width="38" height="26" fill="none" stroke="#c62828" stroke-width="2.5"/>
+
     <!-- Labels for the 12 tiles -->
     <g font-size="8" fill="#333" text-anchor="middle">
       <text x="160" y="63" font-weight="bold">tile(0,0)</text>
@@ -448,7 +442,7 @@ Output matrix C is 5 × 7. With T = 2, the number of row-tiles is <code>ceil(5/2
       <text x="25" y="65" font-size="9" fill="#333">Block (bx=0, by=1) — 2 tiles</text>
       <rect x="0" y="72" width="18" height="14" fill="#ce93d8" stroke="#7b1fa2"/>
       <text x="25" y="83" font-size="9" fill="#333">Block (bx=1, by=1) — 2 tiles</text>
-      <rect x="0" y="90" width="18" height="14" fill="#66bb6a" stroke="#2e7d32" stroke-width="2"/>
+      <rect x="0" y="90" width="18" height="14" fill="#90caf9" stroke="#c62828" stroke-width="2.5"/>
       <text x="25" y="101" font-size="9" fill="#333">our trace target: C[4,6]</text>
       <rect x="0" y="108" width="18" height="14" fill="#f5f5f5" stroke="#999" stroke-dasharray="3,2"/>
       <text x="25" y="119" font-size="9" fill="#333">padded (out of bounds)</text>
@@ -464,7 +458,7 @@ Output matrix C is 5 × 7. With T = 2, the number of row-tiles is <code>ceil(5/2
     <text x="360" y="265" text-anchor="middle" font-size="10" fill="#555" font-style="italic">The 3 tiles in the right column (col-tile 3) and the 4 in the bottom row (row-tile 2) are partial —</text>
     <text x="360" y="280" text-anchor="middle" font-size="10" fill="#555" font-style="italic">6 tiles in all, since the corner tile is in both. Their padding cells must not be written to C.</text>
   </svg>
-  <div class="diagram-caption">Figure 4.1 — The output matrix C decomposed into 12 tiles. Each colored tile is owned by one of the 4 launched blocks. Because 5 is not a multiple of 2 and 7 is not either, row-tile 2 and col-tile 3 are only partially inside C — the rest is padding.</div>
+  <div class="diagram-caption">Figure 3.1 — The output matrix C decomposed into 12 tiles. Each colored tile is owned by one of the 4 launched blocks. Because 5 is not a multiple of 2 and 7 is not either, row-tile 2 and col-tile 3 are only partially inside C — the rest is padding.</div>
 </div>
 
 <h3>3.2 Who Owns Which Output Tile</h3>
@@ -517,63 +511,63 @@ Total: 4 + 4 + 2 + 2 = <strong>12 tiles</strong>. Every tile is covered exactly 
       <!-- Tile (0,0) → block (0,0) -->
       <rect x="70"  y="65"  width="100" height="60" fill="#a5d6a7" stroke="#2e7d32" stroke-width="2"/>
       <text x="120" y="92"  font-size="10" font-weight="bold">tile(0,0)</text>
-      <text x="120" y="110" font-size="9" fill="#2e7d32">Block(0,0) · pass 1</text>
+      <text x="120" y="110" font-size="8" fill="#2e7d32">Block(0,0) · pass 1</text>
 
       <!-- Tile (0,1) → block (1,0) -->
       <rect x="180" y="65"  width="100" height="60" fill="#90caf9" stroke="#1565c0" stroke-width="2"/>
       <text x="230" y="92"  font-size="10" font-weight="bold">tile(0,1)</text>
-      <text x="230" y="110" font-size="9" fill="#1565c0">Block(1,0) · pass 1</text>
+      <text x="230" y="110" font-size="8" fill="#1565c0">Block(1,0) · pass 1</text>
 
       <!-- Tile (0,2) → block (0,0) -->
       <rect x="290" y="65"  width="100" height="60" fill="#a5d6a7" stroke="#2e7d32" stroke-width="2"/>
       <text x="340" y="92"  font-size="10" font-weight="bold">tile(0,2)</text>
-      <text x="340" y="110" font-size="9" fill="#2e7d32">Block(0,0) · pass 2</text>
+      <text x="340" y="110" font-size="8" fill="#2e7d32">Block(0,0) · pass 2</text>
 
       <!-- Tile (0,3) → block (1,0), partial -->
       <rect x="400" y="65"  width="100" height="60" fill="#90caf9" stroke="#1565c0" stroke-width="2" stroke-dasharray="6,3"/>
       <text x="450" y="92"  font-size="10" font-weight="bold">tile(0,3) ½</text>
-      <text x="450" y="110" font-size="9" fill="#1565c0">Block(1,0) · pass 2</text>
+      <text x="450" y="110" font-size="8" fill="#1565c0">Block(1,0) · pass 2</text>
 
       <!-- Tile (1,0) → block (0,1) -->
       <rect x="70"  y="145" width="100" height="60" fill="#ffcc80" stroke="#e65100" stroke-width="2"/>
       <text x="120" y="172" font-size="10" font-weight="bold">tile(1,0)</text>
-      <text x="120" y="190" font-size="9" fill="#e65100">Block(0,1) · pass 1</text>
+      <text x="120" y="190" font-size="8" fill="#e65100">Block(0,1) · pass 1</text>
 
       <!-- Tile (1,1) → block (1,1) -->
       <rect x="180" y="145" width="100" height="60" fill="#ce93d8" stroke="#7b1fa2" stroke-width="2"/>
       <text x="230" y="172" font-size="10" font-weight="bold">tile(1,1)</text>
-      <text x="230" y="190" font-size="9" fill="#7b1fa2">Block(1,1) · pass 1</text>
+      <text x="230" y="190" font-size="8" fill="#7b1fa2">Block(1,1) · pass 1</text>
 
       <!-- Tile (1,2) → block (0,1) -->
       <rect x="290" y="145" width="100" height="60" fill="#ffcc80" stroke="#e65100" stroke-width="2"/>
       <text x="340" y="172" font-size="10" font-weight="bold">tile(1,2)</text>
-      <text x="340" y="190" font-size="9" fill="#e65100">Block(0,1) · pass 2</text>
+      <text x="340" y="190" font-size="8" fill="#e65100">Block(0,1) · pass 2</text>
 
       <!-- Tile (1,3) → block (1,1), partial -->
       <rect x="400" y="145" width="100" height="60" fill="#ce93d8" stroke="#7b1fa2" stroke-width="2" stroke-dasharray="6,3"/>
       <text x="450" y="172" font-size="10" font-weight="bold">tile(1,3) ½</text>
-      <text x="450" y="190" font-size="9" fill="#7b1fa2">Block(1,1) · pass 2</text>
+      <text x="450" y="190" font-size="8" fill="#7b1fa2">Block(1,1) · pass 2</text>
 
       <!-- Tile (2,0) → block (0,0), partial (row) -->
       <rect x="70"  y="225" width="100" height="60" fill="#a5d6a7" stroke="#2e7d32" stroke-width="2" stroke-dasharray="6,3"/>
       <text x="120" y="252" font-size="10" font-weight="bold">tile(2,0) ½</text>
-      <text x="120" y="270" font-size="9" fill="#2e7d32">Block(0,0) · pass 3</text>
+      <text x="120" y="270" font-size="8" fill="#2e7d32">Block(0,0) · pass 3</text>
 
       <!-- Tile (2,1) → block (1,0), partial (row) -->
       <rect x="180" y="225" width="100" height="60" fill="#90caf9" stroke="#1565c0" stroke-width="2" stroke-dasharray="6,3"/>
       <text x="230" y="252" font-size="10" font-weight="bold">tile(2,1) ½</text>
-      <text x="230" y="270" font-size="9" fill="#1565c0">Block(1,0) · pass 3</text>
+      <text x="230" y="270" font-size="8" fill="#1565c0">Block(1,0) · pass 3</text>
 
       <!-- Tile (2,2) → block (0,0), partial (row) -->
       <rect x="290" y="225" width="100" height="60" fill="#a5d6a7" stroke="#2e7d32" stroke-width="2" stroke-dasharray="6,3"/>
       <text x="340" y="252" font-size="10" font-weight="bold">tile(2,2) ½</text>
-      <text x="340" y="270" font-size="9" fill="#2e7d32">Block(0,0) · pass 4</text>
+      <text x="340" y="270" font-size="8" fill="#2e7d32">Block(0,0) · pass 4</text>
 
       <!-- Tile (2,3) → block (1,0), partial (row+col) ★ our trace target -->
       <rect x="400" y="225" width="100" height="60" fill="#90caf9" stroke="#1565c0" stroke-width="3" stroke-dasharray="6,3"/>
       <rect x="400" y="225" width="100" height="60" fill="none" stroke="#c62828" stroke-width="3"/>
       <text x="450" y="252" font-size="10" font-weight="bold" fill="#c62828">tile(2,3) ¼ ★</text>
-      <text x="450" y="270" font-size="9" fill="#1565c0">Block(1,0) · pass 4</text>
+      <text x="450" y="270" font-size="8" fill="#1565c0">Block(1,0) · pass 4</text>
     </g>
 
     <!-- Legend / explanation -->
@@ -605,9 +599,9 @@ Total: 4 + 4 + 2 + 2 = <strong>12 tiles</strong>. Every tile is covered exactly 
     <text x="230" y="40" font-size="8" fill="#2e7d32" font-weight="bold">block(0,0) stride path</text>
 
     <text x="360" y="325" text-anchor="middle" font-size="10" fill="#555" font-style="italic">Block (0,0) walks: tile(0,0) → tile(0,2) [stride x=2] → tile(2,0) [stride y=2] → tile(2,2).</text>
-    <text x="360" y="340" text-anchor="middle" font-size="10" fill="#555" font-style="italic">The green dashed arrows trace its four hops. Other blocks walk analogously.</text>
+    <text x="360" y="340" text-anchor="middle" font-size="10" fill="#555" font-style="italic">The green dashed arrows mark its strides: 2 tiles across, 2 tiles down. Other blocks walk analogously.</text>
   </svg>
-  <div class="diagram-caption">Figure 5.1 — The 4 launched blocks tile-stride across the 12 output tiles. Each color marks a block; "pass N" shows the order in which that block processes its tiles. The red-outlined tile (2, 3) in the corner — processed by Block (1, 0) on its 4th pass — is the hardest one, with only the single cell C[4, 6] inside the real matrix.</div>
+  <div class="diagram-caption">Figure 3.2 — The 4 launched blocks tile-stride across the 12 output tiles. Each color marks a block; "pass N" shows the order in which that block processes its tiles. The red-outlined tile (2, 3) in the corner — processed by Block (1, 0) on its 4th pass — is the hardest one, with only the single cell C[4, 6] inside the real matrix.</div>
 </div>
 
 <!-- ================================================================== -->
@@ -780,7 +774,7 @@ Phase 0 covers K-dimension indices 0 and 1. Each thread (ty, tx) loads one eleme
     <rect x="30" y="365" width="660" height="24" fill="#fff8e1" stroke="#f0a000" stroke-width="2" rx="4"/>
     <text x="360" y="382" text-anchor="middle" font-size="12" font-weight="bold" fill="#b37700">__syncthreads()  —  safe to overwrite shared memory with the next tile</text>
   </svg>
-  <div class="diagram-caption">Figure 6.1 — Phase 0 of block (1, 0)'s 4th pass. The row-5 slots of A and the col-7 slots of B both get padded with zero. Only thread (0, 0) is doing arithmetic that matters; the other three carry zeros through the multiply-add but will be filtered out by the final write-back guard.</div>
+  <div class="diagram-caption">Figure 4.1 — Phase 0 of block (1, 0)'s 4th pass. The row-5 slots of A and the col-7 slots of B both get padded with zero. Only thread (0, 0) is doing arithmetic that matters; the other three carry zeros through the multiply-add but will be filtered out by the final write-back guard.</div>
 </div>
 
 <h3>4.3 Phase 1: Load Again and Accumulate</h3>
@@ -896,7 +890,7 @@ Phase 1 covers K-dimension indices 2 and 3. The shared arrays <code>As</code> an
     <text x="45" y="395" font-size="11" font-weight="bold" fill="#2e7d32">Guarded write: if (row &lt; 5 && col &lt; 7) C[row * 7 + col] = sum;</text>
     <text x="45" y="408" font-size="10" fill="#333">Only Thread (0,0) satisfies both bounds → C[4, 6] = 190 ✓ &nbsp;&nbsp; The other three threads skip the store.</text>
   </svg>
-  <div class="diagram-caption">Figure 6.2 — Phase 1 completes Thread (0, 0)'s dot product: 53 (phase 0) + 137 (phase 1) = <strong>190</strong>, matching the expected answer. The three OOB threads produced zero, which the write-back guard then discards.</div>
+  <div class="diagram-caption">Figure 4.2 — Phase 1 completes Thread (0, 0)'s dot product: 53 (phase 0) + 137 (phase 1) = <strong>190</strong>, matching the expected answer. The three OOB threads produced zero, which the write-back guard then discards.</div>
 </div>
 
 <h3>4.4 Write-Back with Bounds Check</h3>
@@ -998,20 +992,18 @@ matMulTiledStrided&lt;&lt;&lt;blocks, threads&gt;&gt;&gt;(dA, dB, dC, /*M=*/5, /
 </pre>
 
 <p>
-Three nested loops total: two outer grid-stride loops over the output-tile grid, one inner phase loop over K. Three bounds-guards: one on each of the two loads, one on the write. Two <code>__syncthreads()</code> inside the phase loop.
+Three loop levels, plus the multiply-add loop inside each tile: two outer grid-stride loops over the output-tile grid and one phase loop over K. Three bounds-guards: one on each of the two loads, one on the write. Two <code>__syncthreads()</code> inside the phase loop.
+</p>
+
+<p>
+Every loop bound depends only on <code>blockIdx</code>, <code>gridDim</code> and the matrix sizes, never on <code>threadIdx</code>, so all four threads of a block make the same passes and reach every <code>__syncthreads()</code> together. That is why the outer loop strides over tiles, one per block, rather than over elements, one per thread: a thread-level stride lets threads of one block leave the loop at different times and miss a barrier (<a href="02_cuda_grid_stride_chapter.html"><em>Grid-Stride Loops</em></a>, §8.5; <a href="03_cuda_tiled_memory_chapter.html"><em>Tiled Shared-Memory Kernels</em></a>, §8.1). The per-thread checks live inside the loops instead, as the three guards.
 </p>
 
 <!-- ================================================================== -->
-<h2>6. End-to-End Trace Tables</h2>
+<h2>6. A Clean Interior Tile — Tile (0, 0)</h2>
 
 <p>
-Let us verify the kernel on two representative tiles — a clean interior tile (every thread valid) and the corner tile we've been dissecting (only one thread valid).
-</p>
-
-<h3>6.1 A Clean Interior Tile — Tile (0, 0)</h3>
-
-<p>
-Processed by Block (0, 0) on its first pass. <code>outRow = 0</code>, <code>outCol = 0</code>. All four threads produce real output: C[0,0], C[0,1], C[1,0], C[1,1], all expected to equal 30 / 30 / 70 / 70.
+&sect;4 traced the corner tile (2, 3) in full: one valid thread and three padded ones. For contrast, here is an interior tile, where every thread is valid. Block (0, 0) processes it on its first pass, with <code>outRow = 0</code> and <code>outCol = 0</code>, and all four threads produce real output: C[0,0], C[0,1], C[1,0] and C[1,1], expected to equal 30, 30, 70 and 70.
 </p>
 
 <table class="trace-table">
@@ -1050,54 +1042,8 @@ Processed by Block (0, 0) on its first pass. <code>outRow = 0</code>, <code>outC
   </tr>
 </table>
 
-<h3>6.2 The Hardest Tile — Tile (2, 3)</h3>
-
 <p>
-Processed by Block (1, 0) on its 4th pass. <code>outRow = 4</code>, <code>outCol = 6</code>. Only C[4, 6] is a real output.
-</p>
-
-<table class="trace-table">
-  <tr><th>Thread</th><th>target</th><th>Phase 0: As, Bs</th><th>Phase 0 sum</th><th>Phase 1: As, Bs</th><th>Phase 1 contribution</th><th>Final</th><th>Write?</th></tr>
-  <tr>
-    <td>(0,0)</td><td>C[4,6]</td>
-    <td>A{17,18} · B{1,2}</td>
-    <td>17·1 + 18·2 = 53</td>
-    <td>A{19,20} · B{3,4}</td>
-    <td>19·3 + 20·4 = 137</td>
-    <td style="background:#a5d6a7"><strong>190</strong></td>
-    <td style="background:#c8e6c8">yes ✓</td>
-  </tr>
-  <tr>
-    <td>(0,1)</td><td>C[4,7] OOB</td>
-    <td>A{17,18} · B{0,0} (pad)</td>
-    <td>17·0 + 18·0 = 0</td>
-    <td>A{19,20} · B{0,0}</td>
-    <td>19·0 + 20·0 = 0</td>
-    <td>0</td>
-    <td style="background:#ffcdd2">no</td>
-  </tr>
-  <tr>
-    <td>(1,0)</td><td>C[5,6] OOB</td>
-    <td>A{0,0} (pad) · B{1,2}</td>
-    <td>0·1 + 0·2 = 0</td>
-    <td>A{0,0} · B{3,4}</td>
-    <td>0</td>
-    <td>0</td>
-    <td style="background:#ffcdd2">no</td>
-  </tr>
-  <tr>
-    <td>(1,1)</td><td>C[5,7] OOB</td>
-    <td>A{0,0} · B{0,0}</td>
-    <td>0</td>
-    <td>A{0,0} · B{0,0}</td>
-    <td>0</td>
-    <td>0</td>
-    <td style="background:#ffcdd2">no</td>
-  </tr>
-</table>
-
-<p>
-Interior tile: 4 valid writes, no padding needed. Corner tile: 1 valid write, 3 skipped. Both correct. ✓
+All four writes are real and no padding is needed. The same kernel, unchanged, produced the one valid write in the corner tile and skipped the other three. ✓
 </p>
 
 <!-- ================================================================== -->
@@ -1112,7 +1058,7 @@ Interior tile: 4 valid writes, no padding needed. Corner tile: 1 valid write, 3 
     <text x="50" y="80" font-size="13" font-weight="bold" fill="#2e7d32">Axis 1 — Block-level grid-stride (outer)</text>
     <text x="50" y="100" font-size="10" fill="#333">· Decouples launch size from data size.</text>
     <text x="50" y="117" font-size="10" fill="#333">· Each block takes multiple output tiles in sequence: <tspan font-family="Courier New">tileY += gridDim.y</tspan>, <tspan font-family="Courier New">tileX += gridDim.x</tspan>.</text>
-    <text x="50" y="134" font-size="10" fill="#333">· Enables launching the "sweet spot" number of blocks (~240 on GT200) regardless of matrix size.</text>
+    <text x="50" y="134" font-size="10" fill="#333">· Lets you launch about twice the blocks the GPU holds at once, whatever the matrix size.</text>
     <text x="50" y="151" font-size="10" fill="#333" font-weight="bold">Solves:</text>
     <text x="115" y="151" font-size="10" fill="#333">"too many output tiles for the chip to hold at once" (scheduling / coverage).</text>
 
@@ -1125,20 +1071,20 @@ Interior tile: 4 valid writes, no padding needed. Corner tile: 1 valid write, 3 
     <text x="50" y="276" font-size="10" fill="#333" font-weight="bold">Solves:</text>
     <text x="115" y="276" font-size="10" fill="#333">"redundant global memory reads make the kernel memory-bound" (bandwidth / speed).</text>
 
-    <text x="360" y="315" text-anchor="middle" font-size="11" fill="#333" font-style="italic">The outer axis makes the kernel scale. The inner axis makes it fast. Both are needed for a real production kernel.</text>
+    <text x="360" y="315" text-anchor="middle" font-size="11" fill="#333" font-style="italic">The outer axis makes the kernel scale. The inner axis makes it fast.</text>
   </svg>
-  <div class="diagram-caption">Figure 9.1 — The combined pattern decomposes into two independent axes. The block-level grid-stride loop is "where do I go next after finishing this tile?"; the shared-memory tiling is "how do I compute this one tile efficiently?". Each solves a different problem; together they are complete.</div>
+  <div class="diagram-caption">Figure 7.1 — The combined pattern decomposes into two independent axes. The block-level grid-stride loop is "where do I go next after finishing this tile?"; the shared-memory tiling is "how do I compute this one tile efficiently?". Each solves a different problem; together they are complete.</div>
 </div>
 
 <div class="key-concept">
   <div class="key-concept-title">Takeaway</div>
-  <p>A production matmul kernel has <strong>three loops in the kernel body and three bounds guards</strong>:</p>
+  <p>This kernel has <strong>three loop levels and three bounds guards</strong>, plus the multiply-add loop inside each tile:</p>
   <ul>
     <li><em>Outer two loops</em> = grid-stride at the block level → every output tile gets owned by exactly one block.</li>
-    <li><em>Inner loop</em> = tiling phases over the K dimension → each phase loads one shared-memory tile and does TILE multiply-adds.</li>
+    <li><em>Inner loop</em> = tiling phases over the K dimension → each phase loads one tile of A and one of B into shared memory, and each thread does TILE multiply-adds.</li>
     <li><em>Three guards</em> = one on each shared-memory load (pad with zero), one on the final C store (discard writes to padding).</li>
   </ul>
-  <p>Once you can write that from memory on an index card, you can scale it from 5×7 on GT200 all the way up to 4096×4096 on an H100 without changing a single structural line — only the tile size, the number of blocks, and perhaps the data type.</p>
+  <p>Once you can write that from memory on an index card, the same structure runs unchanged from this 5×7 example to a 4096×4096 matrix — only the tile size, the number of blocks, and perhaps the data type change. Production libraries go further, with register tiling, double buffering and Tensor Cores.</p>
 </div>
 
 <p>
@@ -1147,7 +1093,7 @@ If you can look at the trace of C[4, 6] = 190 and see <em>why</em> every zero go
 
 <hr style="margin-top: 50px; border: none; border-top: 2px solid #333;"/>
 <p style="text-align: center; font-style: italic; color: #666; margin-top: 20px;">
-End of Chapter — A Worked Example
+End of Chapter — Worked Example
 </p>
 
 <div>
@@ -1155,7 +1101,7 @@ End of Chapter — A Worked Example
 </div>
 <div id="ai-disclaimer-banner" style="margin:60px auto 40px;padding-top:20px;border-top:1px solid #ddd;max-width:880px;font-family:'Helvetica Neue',Arial,sans-serif;font-size:10.5pt;color:#555;line-height:1.6">
   <strong style="color:#333">About this page.</strong>
-  The prose here was <em>written by AI</em>. The questions, the learning path, and the decisions about what to include are mine &mdash; I wanted to learn CUDA properly and used AI to help me turn my scratch notes into readable chapters. Please cross-reference with authoritative sources (<a href="https://docs.nvidia.com/cuda/" style="color:#0066cc">NVIDIA CUDA Programming Guide</a>, the <em>Programming Massively Parallel Processors</em> textbook, etc.) before relying on anything here for production work.
+  The prose here was <em>written using AI</em>. The questions, the learning path, and the decisions about what to include are mine &mdash; I wanted to learn CUDA properly and used AI to help me turn my scratch notes into readable chapters. Please cross-reference with authoritative sources (<a href="https://docs.nvidia.com/cuda/" style="color:#0066cc">NVIDIA CUDA Programming Guide</a>, the <em>Programming Massively Parallel Processors</em> textbook, etc.) before relying on anything here for production work.
   &nbsp;&middot;&nbsp;
 </div>
 </body>

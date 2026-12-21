@@ -146,7 +146,7 @@
     border-left: 4px solid #0066cc;
   }
   .wx-step { padding: 2px 4px; }
-  .wx-step p { margin-bottom: 8px; }
+  .wx-step p { margin-bottom: 8px; text-align: left; }
   .wx-step table { margin: 8px 0; font-size: 10pt; }
   .wx-step pre { font-size: 9.5pt; padding: 10px 14px; margin: 8px 0; white-space: pre-wrap; }
   @media (max-width: 760px) {
@@ -188,7 +188,7 @@ Pick them wrong and the chip sits half-idle, or your kernel refuses to launch be
     <li>Step 4 &mdash; Pick the Launch Grid</li>
     <li>Worked Example: GT200 and A100 (4096&times;4096 Matmul)</li>
     <li>Cheat Sheet &mdash; Quick Picks for Common GPUs</li>
-    <li>The Escape Hatch: <code>cudaOccupancyMaxPotentialBlockSize</code></li>
+    <li>The Escape Hatch: Let CUDA Do the Arithmetic</li>
     <li>Summary</li>
   </ol>
 </div>
@@ -197,18 +197,18 @@ Pick them wrong and the chip sits half-idle, or your kernel refuses to launch be
 <h2>1. The Mental Model: Four Limits, One Tightest Winner</h2>
 
 <p>
-Before any formulas, hold this picture in your head. Every block you launch is a tenant trying to move into a Streaming Multiprocessor (SM). The SM is the landlord, and <strong>all four of its rental limits are baked into the silicon</strong> &mdash; you don't choose these numbers, the chip does. You can query every one of them at runtime through <code>cudaGetDeviceProperties</code>:
+Every block you launch has to fit on a Streaming Multiprocessor (SM), and the SM enforces four limits that are <strong>baked into the silicon</strong> &mdash; you don't choose these numbers, the chip does. You can query every one of them at runtime through <code>cudaGetDeviceProperties</code>:
 </p>
 
 <ol>
-  <li><strong>Max threads per block</strong> &mdash; hardware constant <code>maxThreadsPerBlock</code>. Your block size must fit under it. 512 on GT200, 1024 on everything Fermi and newer.</li>
+  <li><strong>Max resident blocks per SM</strong> (the <em>architectural cap</em>) &mdash; hardware constant <code>maxBlocksPerMultiProcessor</code>. Even if the other three budgets are generous, the SM refuses more than this many concurrent blocks. 8 on GT200, 16&ndash;32 on modern.</li>
   <li><strong>Max resident threads per SM</strong> &mdash; hardware constant <code>maxThreadsPerMultiProcessor</code>. Summed across every block living on one SM, threads can't exceed it. 1024 on GT200 and Turing, 1536 on Fermi, consumer Ampere and Ada, 2048 on Kepler through Volta, A100 and Hopper.</li>
   <li><strong>Shared memory per SM</strong> &mdash; hardware constant <code>sharedMemPerMultiprocessor</code> (bytes of on-chip scratchpad). The sum of each resident block's shared allocation must fit. 16 KB on GT200, up to 228 KB on Hopper.</li>
-  <li><strong>Max resident blocks per SM</strong> &mdash; hardware constant <code>maxBlocksPerMultiProcessor</code>. Even if the other three budgets are generous, the SM refuses more than this many concurrent blocks. 8 on GT200, 16&ndash;32 on modern.</li>
+  <li><strong>Registers per SM</strong> &mdash; hardware constant <code>regsPerMultiprocessor</code>. Every resident thread's registers come out of one register file: 16384 on GT200, 32768 on Fermi, 65536 on Kepler and newer. You usually don't choose registers per thread &mdash; the compiler does, and &sect;9 shows how to read the number it picked.</li>
 </ol>
 
 <p>
-A fifth hardware limit &mdash; <strong>registers per SM</strong> (<code>regsPerMultiprocessor</code>) &mdash; follows the same "can't exceed" pattern, but we defer it to Step 3 because the compiler reports register usage per thread and you usually don't choose that number directly.
+<strong>Max threads per block</strong> (<code>maxThreadsPerBlock</code>: 512 on GT200, 1024 on Fermi and newer) is a different kind of limit. It doesn't change how many blocks fit on an SM; it decides whether a block can launch at all, so Step 1 checks it before the four limits come into play.
 </p>
 
 <div class="key-concept">
@@ -234,7 +234,7 @@ A fifth hardware limit &mdash; <strong>registers per SM</strong> (<code>regsPerM
     <g font-family="Courier New" font-size="10">
       <!-- Limit 1: arch cap = 8 -->
       <text x="50" y="95"  fill="#333">architectural cap</text>
-      <text x="50" y="108" fill="#777" font-size="9">(hardware constant)</text>
+      <text x="50" y="108" fill="#777" font-size="9">maxBPSM</text>
       <rect x="280" y="90" width="380" height="18" fill="#c8e6c9" stroke="#2e7d32"/>
       <text x="665" y="103" fill="#1b5e20" font-weight="bold">8</text>
 
@@ -246,7 +246,7 @@ A fifth hardware limit &mdash; <strong>registers per SM</strong> (<code>regsPerM
 
       <!-- Limit 3: shared = 16384/2048 = 8 -->
       <text x="50" y="165" fill="#333">shared: 16384 &divide; 2048</text>
-      <text x="50" y="178" fill="#777" font-size="9">sharedPerSM / sharedPerBlock</text>
+      <text x="50" y="178" fill="#777" font-size="9">shrPSM / sharedPerBlock</text>
       <rect x="280" y="160" width="380" height="18" fill="#bbdefb" stroke="#1565c0"/>
       <text x="665" y="173" fill="#0d47a1" font-weight="bold">8</text>
 
@@ -272,7 +272,7 @@ A fifth hardware limit &mdash; <strong>registers per SM</strong> (<code>regsPerM
 <h2>2. Step 0 &mdash; Gather Your Hardware's Constraint Budget</h2>
 
 <p>
-Before picking anything, write down these five numbers for your target GPU. Everything else follows from them.
+Before picking anything, write down these six numbers for your target GPU. Everything else follows from them.
 </p>
 
 <table>
@@ -285,8 +285,9 @@ Before picking anything, write down these five numbers for your target GPU. Ever
     <tr><td><code>numSMs</code></td><td>Streaming multiprocessors on the chip</td><td><code>cudaDeviceProp.multiProcessorCount</code></td></tr>
     <tr><td><code>maxTPB</code></td><td>Max threads per block (hard ceiling)</td><td><code>maxThreadsPerBlock</code></td></tr>
     <tr><td><code>maxTPSM</code></td><td>Max resident threads per SM</td><td><code>maxThreadsPerMultiProcessor</code></td></tr>
-    <tr><td><code>maxBPSM</code></td><td>Max resident blocks per SM</td><td>architecture constant (8&ndash;32)</td></tr>
+    <tr><td><code>maxBPSM</code></td><td>Max resident blocks per SM</td><td><code>maxBlocksPerMultiProcessor</code> (CUDA 11 and later)</td></tr>
     <tr><td><code>shrPSM</code></td><td>Shared memory per SM (bytes)</td><td><code>sharedMemPerMultiprocessor</code></td></tr>
+    <tr><td><code>regsPerSM</code></td><td>32-bit registers per SM</td><td><code>regsPerMultiprocessor</code></td></tr>
   </tbody>
 </table>
 
@@ -302,13 +303,14 @@ int main() {
     printf("SMs:               %d\n", p.multiProcessorCount);
     printf("max threads/block: %d\n", p.maxThreadsPerBlock);
     printf("max threads/SM:    %d\n", p.maxThreadsPerMultiProcessor);
+    printf("max blocks/SM:     %d\n", p.maxBlocksPerMultiProcessor);
     printf("shared mem/SM:     %zu bytes\n", p.sharedMemPerMultiprocessor);
     printf("regs/SM:           %d\n", p.regsPerMultiprocessor);
     printf("warp size:         %d\n", p.warpSize);
     return 0;
 }</pre>
 
-<p>Three concrete examples to keep handy as anchors:</p>
+<p>Four concrete examples to keep handy as anchors:</p>
 
 <table>
   <thead>
@@ -320,6 +322,7 @@ int main() {
       <th>maxTPSM</th>
       <th>maxBPSM</th>
       <th>Shared/SM</th>
+      <th>Regs/SM</th>
     </tr>
   </thead>
   <tbody>
@@ -331,6 +334,7 @@ int main() {
       <td class="num">1,024</td>
       <td class="num">8</td>
       <td class="num">16 KB</td>
+      <td class="num">16,384</td>
     </tr>
     <tr>
       <td>GTX 1080 (Pascal, CC 6.1)</td>
@@ -340,6 +344,7 @@ int main() {
       <td class="num">2,048</td>
       <td class="num">32</td>
       <td class="num">96 KB</td>
+      <td class="num">65,536</td>
     </tr>
     <tr>
       <td>A100 (Ampere, CC 8.0)</td>
@@ -349,6 +354,7 @@ int main() {
       <td class="num">2,048</td>
       <td class="num">32</td>
       <td class="num">164 KB</td>
+      <td class="num">65,536</td>
     </tr>
     <tr>
       <td>H100 (Hopper, CC 9.0)</td>
@@ -358,6 +364,7 @@ int main() {
       <td class="num">2,048</td>
       <td class="num">32</td>
       <td class="num">228 KB</td>
+      <td class="num">65,536</td>
     </tr>
   </tbody>
 </table>
@@ -371,7 +378,7 @@ int main() {
 <h2>3. Step 1 &mdash; Pick Threads Per Block</h2>
 
 <p>
-This is the first decision, and it almost picks itself. Three rules narrow the field to a handful of choices:
+This is the first decision, and it almost picks itself. First the hard check from &sect;1: no more than <code>maxTPB</code> threads per block, or the launch fails. Within that, three rules narrow the field to a handful of choices:
 </p>
 
 <ol>
@@ -423,7 +430,7 @@ TILE   &le;  sqrt( shrPSM / (8 &times; desiredBlocksPerSM) )</pre>
 
 <div class="note-box">
   <div class="note-box-title">Why not just pick the maximum TILE?</div>
-  Because shared memory isn't what limits this kernel. A block is TILE&times;TILE threads and can't exceed <code>maxTPB</code>, so TILE &le; 32 (&le; 22 on GT200) &mdash; no higher than the shared-memory maximums in the table, and at TILE = 32 the two tiles take only 8 KB. Within that cap, a bigger block still cuts blocks per SM (the thread-per-SM limit), and powers of two (16, 32) align with coalesced memory access and bank-conflict-free shared access; 22 does not. So in practice TILE &isin; {8, 16, 32}, and 16 on GT200. Bigger effective tiles need each thread to compute several outputs (register tiling), which is beyond this chapter. For kernels that keep more data in shared memory per thread, the budget above is the check that binds.
+  Because shared memory isn't what limits this kernel. A block is TILE&times;TILE threads and can't exceed <code>maxTPB</code>, so TILE &le; 32 (&le; 22 on GT200) &mdash; no higher than the shared-memory maximums in the table, and at TILE = 32 the two tiles take only 8 KB. Within that cap, a bigger block still cuts blocks per SM (the thread-per-SM limit), and powers of two (16, 32) align with coalesced memory access and bank-conflict-free shared access; 22 does not. So in practice TILE &isin; {8, 16, 32}, and 16 on GT200. Bigger effective tiles need each thread to compute several outputs (register tiling), which is beyond this chapter. For kernels that keep more data in shared memory per thread, the budget above is the check that binds, and a block that needs more than 48 KB has to allocate it dynamically and opt in with <code>cudaFuncSetAttribute</code>.
 </div>
 
 <!-- ================================================================== -->
@@ -443,19 +450,23 @@ Now you compute the <em>real</em> blocks-per-SM. Plug your choices into all four
 occupancy = (blocksPerSM * threadsPerBlock) / maxTPSM</pre>
 
 <p>
+These formulas are close, not exact. The hardware hands out registers and shared memory in fixed-size chunks, and on compute capability 8.0 and later CUDA reserves 1 KB of shared memory per block, so the real count can come out lower. When the numbers matter, the occupancy API (&sect;9) is the source of truth.
+</p>
+
+<p>
 Let's walk through <strong>A100 with TILE=16, 256 threads/block</strong>:
 </p>
 
 <table>
   <thead>
-    <tr><th>Limit</th><th>Formula</th><th>Value</th><th>Blocks/SM allowed</th></tr>
+    <tr><th>Limit</th><th>Formula</th><th>Blocks/SM allowed</th></tr>
   </thead>
   <tbody>
-    <tr><td>Architectural cap</td><td class="num">&mdash;</td><td class="num">32</td><td class="num">32</td></tr>
-    <tr><td>Thread limit</td><td class="num">2048 / 256</td><td class="num">&mdash;</td><td class="num">8</td></tr>
-    <tr><td>Shared memory limit</td><td class="num">164 KB / 2 KB</td><td class="num">&mdash;</td><td class="num">82</td></tr>
-    <tr><td>Register limit (assume 32/thread)</td><td class="num">65536 / (32&times;256)</td><td class="num">&mdash;</td><td class="num">8</td></tr>
-    <tr><td class="winner">&larr; tightest (wins)</td><td class="winner">min</td><td class="winner">&mdash;</td><td class="winner">8</td></tr>
+    <tr><td>Architectural cap</td><td class="num">maxBPSM</td><td class="num">32</td></tr>
+    <tr><td>Thread limit</td><td class="num">2048 / 256</td><td class="num">8</td></tr>
+    <tr><td>Shared memory limit</td><td class="num">164 KB / 2 KB</td><td class="num">82</td></tr>
+    <tr><td>Register limit (assume 32/thread)</td><td class="num">65536 / (32&times;256)</td><td class="num">8</td></tr>
+    <tr><td class="winner">&larr; tightest (wins)</td><td class="winner">min</td><td class="winner">8</td></tr>
   </tbody>
 </table>
 
@@ -470,9 +481,10 @@ Occupancy = 8 &times; 256 / 2048 = <strong>100%</strong>.
     <tr><th>Limit</th><th>Formula</th><th>Blocks/SM allowed</th></tr>
   </thead>
   <tbody>
-    <tr><td>Architectural cap</td><td class="num">&mdash;</td><td class="num">32</td></tr>
+    <tr><td>Architectural cap</td><td class="num">maxBPSM</td><td class="num">32</td></tr>
     <tr><td>Thread limit</td><td class="num">2048 / 1024</td><td class="num">2</td></tr>
     <tr><td>Shared memory limit</td><td class="num">164 KB / 8 KB</td><td class="num">20</td></tr>
+    <tr><td>Register limit (assume 32/thread)</td><td class="num">65536 / (32&times;1024)</td><td class="num">2</td></tr>
     <tr><td class="winner">&larr; tightest (wins)</td><td class="winner">min</td><td class="winner">2</td></tr>
   </tbody>
 </table>
@@ -606,13 +618,6 @@ You now know 2&ndash;4&times; is the sweet spot when the problem is big. But wha
   <li><code>outputTiles &gt;&gt; concurrentBlocks</code> &mdash; launch <strong>2&ndash;4&times; <code>concurrentBlocks</code></strong> and use grid-stride. Decouple grid size from data size; let each block iterate.</li>
 </ul>
 
-<div class="analogy">
-  <div class="analogy-title">The core insight &mdash; hiring for a shift</div>
-  <p><strong>Hardware bounds what's resident. The launch count bounds how much work you queue. Grid-stride decouples the two.</strong></p>
-  If you have 100 tasks and 10 workers, you don't hire 100 temps. You hire ~20 (so each handles 5 tasks with some overlap for breaks) and let them loop through the queue. Launching too few blocks starves the chip; launching exactly as many as you have tasks works until the number of tasks explodes. Grid-stride lets you decouple "how many workers" from "how many tasks."
-</div>
-
-
 <!-- ================================================================== -->
 <h2>7. Worked Example: GT200 and A100 (4096&times;4096 Matmul)</h2>
 
@@ -627,10 +632,10 @@ Let's walk the process by hand on two very different chips side by side &mdash; 
 
   <!-- Step 0 -->
   <div class="wx-step">
-    <p><strong>Step 0 &mdash; hardware:</strong> 30 SMs, maxTPB=512, maxTPSM=1024, maxBPSM=8, shared=16 KB.</p>
+    <p><strong>Step 0 &mdash; hardware:</strong> 30 SMs, maxTPB=512, maxTPSM=1024, maxBPSM=8, shared=16 KB, regs=16384.</p>
   </div>
   <div class="wx-step">
-    <p><strong>Step 0 &mdash; hardware:</strong> 108 SMs, maxTPB=1024, maxTPSM=2048, maxBPSM=32, shared=164 KB.</p>
+    <p><strong>Step 0 &mdash; hardware:</strong> 108 SMs, maxTPB=1024, maxTPSM=2048, maxBPSM=32, shared=164 KB, regs=65536.</p>
   </div>
 
   <!-- Step 1 -->
@@ -742,29 +747,37 @@ For element-wise 1D kernels, forget tiles and shared memory. Just use <strong>25
 </p>
 
 <!-- ================================================================== -->
-<h2>9. The Escape Hatch: <code>cudaOccupancyMaxPotentialBlockSize</code></h2>
+<h2>9. The Escape Hatch: Let CUDA Do the Arithmetic</h2>
 
 <p>
-When you don't want to work through the four limits by hand, CUDA has an API that does it for you. Given your kernel's compiled register and shared-memory usage, it picks a block size that maximizes occupancy:
+You don't have to work through the four limits by hand. The toolkit can do it from the compiled kernel, which also fixes the weakest input of the hand method: registers per thread. The compiler picks that number; add <code>-Xptxas -v</code> to see it:
 </p>
 
-<pre>int minGridSize;      // smallest grid for full occupancy
-int bestBlockSize;    // ideal threads per block for this kernel
-cudaOccupancyMaxPotentialBlockSize(
-    &amp;minGridSize,
-    &amp;bestBlockSize,
-    matMulTiledStrided,     // your kernel function pointer
-    0,                      // dynamic shared mem per block (0 if static)
-    0);                     // block size limit (0 = no limit)
-
-// Now launch:
-myKernel&lt;&lt;&lt;minGridSize, bestBlockSize&gt;&gt;&gt;(...);</pre>
+<pre>nvcc -arch=sm_80 -Xptxas -v matmul.cu
+# prints a line per kernel, for example:
+# ptxas info    : Used 32 registers, 2048 bytes smem, ...</pre>
 
 <p>
-This is useful for templated or generic kernels where you don't know the exact register usage until compile time. For kernels with a natural shape (like matmul tiles), stick with the hand-computed approach so you keep control of <code>TILE</code>.
+<code>cudaOccupancyMaxActiveBlocksPerMultiprocessor</code> does Step 3 for you when the block size is fixed, as it is for the tiled kernel (<code>TILE&times;TILE</code>), using the kernel's real register and shared-memory use:
 </p>
 
-<p>Then, for either path, <strong>profile with Nsight Compute</strong>. The theoretical process above gets you 80% of the way; the profiler shows the remaining 20% (bank conflicts, un-coalesced loads, stall reasons).</p>
+<pre>int blocksPerSM;
+cudaOccupancyMaxActiveBlocksPerMultiprocessor(
+    &amp;blocksPerSM,
+    matMulTiledStrided,     // the kernel
+    TILE * TILE,            // threads per block
+    0);                     // dynamic shared memory (the static tiles are already counted)
+int concurrentBlocks = numSMs * blocksPerSM;   // Step 4 starts here</pre>
+
+<p>
+When the block size is yours to choose, as for the 1D <code>processArray</code> kernel in <a href="02_cuda_grid_stride_chapter.html"><em>Grid-Stride Loops</em></a> (&sect;7.2), <code>cudaOccupancyMaxPotentialBlockSize</code> picks the one with the highest occupancy. It also returns <code>minGridSize</code>, the grid that fills the chip exactly once, so a grid-stride kernel still launches about twice that (&sect;6):
+</p>
+
+<pre>int minGridSize, blockSize;
+cudaOccupancyMaxPotentialBlockSize(&amp;minGridSize, &amp;blockSize, processArray, 0, 0);
+processArray&lt;&lt;&lt;2 * minGridSize, blockSize&gt;&gt;&gt;(d_A, N);</pre>
+
+<p>Then <strong>profile with Nsight Compute</strong>. Its occupancy section shows which limit binds, and the rest of the report shows what no formula predicts: bank conflicts, uncoalesced loads and stall reasons.</p>
 
 <!-- ================================================================== -->
 <h2>10. Summary</h2>
@@ -773,21 +786,23 @@ This is useful for templated or generic kernels where you don't know the exact r
   <div class="key-concept-title">The complete design process</div>
 
 <pre style="background:#fff;border:none;padding:0;margin:8px 0">
-Step 0:  Query cudaGetDeviceProperties, write down 5 limits
-         (numSMs, maxTPB, maxTPSM, maxBPSM, sharedPerSM)
+Step 0:  Query cudaGetDeviceProperties, write down 6 values
+         (numSMs, maxTPB, maxTPSM, maxBPSM, shrPSM, regsPerSM)
 
 Step 1:  threadsPerBlock = TILE &times; TILE
          - start TILE = 16   (gives 256 threads)
          - must be &le; maxTPB, must be multiple of 32
 
 Step 2:  sharedPerBlock = 2 &times; TILE&sup2; &times; bytesPerElement
-         - verify TILE&sup2; &le; sharedPerSM / (8 &times; desiredBlocksPerSM)
+         - verify TILE&sup2; &le; shrPSM / (8 &times; desiredBlocksPerSM)
 
 Step 3:  blocksPerSM = min of:
             maxBPSM
             maxTPSM / threadsPerBlock
-            sharedPerSM / sharedPerBlock
+            shrPSM / sharedPerBlock
             regsPerSM / (regsPerThread &times; threadsPerBlock)
+         - regsPerThread from nvcc -Xptxas -v, or let
+           cudaOccupancyMaxActiveBlocksPerMultiprocessor do all four (&sect;9)
          occupancy = blocksPerSM &times; threadsPerBlock / maxTPSM
          target occupancy &ge; 50% as a starting point, then measure
 
@@ -802,7 +817,7 @@ Step 4:  concurrentBlocks = numSMs &times; blocksPerSM
 <div class="key-concept">
   <div class="key-concept-title">Remember:</div>
   Hardware picks the budget. You pick the tile. The compiler picks the registers. The runtime picks the schedule.<br>
-  Your job is to make the four limits balance, so no resource &mdash; threads, warps, shared memory, registers &mdash; is the bottleneck alone.
+  Your job is to make the four limits balance, so no resource &mdash; block slots, threads, shared memory, registers &mdash; is the bottleneck alone.
 </div>
 
 <p>
@@ -1173,7 +1188,7 @@ End of Chapter — Designing Launch Dimensions
 </div>
 <div id="ai-disclaimer-banner" style="margin:60px auto 40px;padding-top:20px;border-top:1px solid #ddd;max-width:880px;font-family:'Helvetica Neue',Arial,sans-serif;font-size:10.5pt;color:#555;line-height:1.6">
   <strong style="color:#333">About this page.</strong>
-  The prose here was <em>written by AI</em>. The questions, the learning path, and the decisions about what to include are mine &mdash; I wanted to learn CUDA properly and used AI to help me turn my scratch notes into readable chapters. Please cross-reference with authoritative sources (<a href="https://docs.nvidia.com/cuda/" style="color:#0066cc">NVIDIA CUDA Programming Guide</a>, the <em>Programming Massively Parallel Processors</em> textbook, etc.) before relying on anything here for production work.
+  The prose here was <em>written using AI</em>. The questions, the learning path, and the decisions about what to include are mine &mdash; I wanted to learn CUDA properly and used AI to help me turn my scratch notes into readable chapters. Please cross-reference with authoritative sources (<a href="https://docs.nvidia.com/cuda/" style="color:#0066cc">NVIDIA CUDA Programming Guide</a>, the <em>Programming Massively Parallel Processors</em> textbook, etc.) before relying on anything here for production work.
   &nbsp;&middot;&nbsp;
 </div>
 </body>

@@ -46,7 +46,6 @@ GPU memory is organized in a hierarchy: global memory is large (gigabytes) but s
       <ol>
         <li>The Kernel</li>
         <li>Host-Side Launch</li>
-        <li>Line-by-Line Dissection</li>
       </ol>
     </li>
     <li>The Math — Why Tiling Wins
@@ -57,8 +56,7 @@ GPU memory is organized in a hierarchy: global memory is large (gigabytes) but s
     </li>
     <li>Handling Boundaries (When Dimensions Are Not Multiples of the Tile)</li>
     <li>Common Pitfalls and Debugging Tips</li>
-    <li>Beyond Matrix Multiplication — Other Tiled Kernels</li>
-    <li>Summary and The One Rule</li>
+    <li>Key Takeaways</li>
   </ol>
 </div>
 
@@ -295,7 +293,7 @@ Now compare that to the <em>minimum possible</em>: there are only 2N² unique in
 </div>
 
 <p>
-For <em>N</em> = 1024, that means <strong>2 billion global loads</strong> instead of the ideal 2 million. A thousand-fold increase in memory traffic — most of it duplicated. This is the hidden cost, and tiling is going to make it go away.
+For <em>N</em> = 1024, that means <strong>2 billion global loads</strong> instead of the ideal 2 million: a thousand-fold increase, most of it duplicated. The L1 and L2 caches catch some of the repeats, but how many is hard to predict, so the counts in this chapter are the loads the kernel issues. This is the hidden cost; tiling makes the reuse explicit instead of leaving it to the cache.
 </p>
 
 <!-- ================================================================== -->
@@ -310,13 +308,7 @@ The heart of tiling is a single, simple observation: whenever multiple threads n
 <div class="analogy">
   <div class="analogy-title">Analogy: Group Study at the Library</div>
   <p>
-  You and three classmates have to answer 16 questions. Every question requires looking up a fact in a reference book that lives in the library across campus. The naïve approach: each person, for each of their four questions, walks to the library, reads one line, and walks back. Four people × four questions × one trip = <strong>16 trips to the library</strong>.
-  </p>
-  <p>
-  A smarter approach: the four of you meet at a shared study table. One person goes to the library and <em>borrows the book</em>, bringing it to the table. Now all four of you can read any fact from the book without leaving. You answer all 16 questions from the single book on the table. Total trips: <strong>one</strong>.
-  </p>
-  <p>
-  The library is global memory. The shared study table is shared memory. The book is a <em>tile</em>. The borrowing phase is the cooperative load. And the "wait until everyone sits down before starting" moment is <code>__syncthreads()</code>.
+  Instead of every student walking to the library each time they need a fact, one student borrows the book and brings it to the group's desk, where everyone reads from it. The library is global memory, the desk is shared memory, the book is a <em>tile</em>, and waiting until the book is on the desk before anyone reads is <code>__syncthreads()</code>.
   </p>
 </div>
 
@@ -758,11 +750,6 @@ The first barrier — after the load — is obvious: we must not start reading s
 The second barrier — at the end of the compute step, before the next phase overwrites shared memory — is less obvious but equally necessary. Suppose we skip it. Thread (0,0) finishes its 2 multiply-adds quickly and jumps to the next iteration of the outer loop. It starts <em>overwriting</em> <code>As</code> and <code>Bs</code> with phase-1 data. Meanwhile, thread (1,1), which was a bit slower, is still reading <code>As[1,1]</code> from phase 0. The result: a race condition and silently wrong answers.
 </p>
 
-<div class="note-box">
-  <div class="note-box-title">The Two-Barrier Rule</div>
-  Every tiled kernel has <strong>two</strong> <code>__syncthreads()</code> inside the outer loop: one <em>after the load</em> (so compute can safely read shared memory), and one <em>after the compute</em> (so the next phase's load can safely overwrite shared memory). Skipping either barrier produces race conditions that sometimes "work" on small inputs and fail mysteriously at scale.
-</div>
-
 <!-- ================================================================== -->
 <h2>5. The Code Pattern</h2>
 
@@ -816,47 +803,6 @@ dim3 threads(TILE, TILE);                    // 16 × 16 = 256 threads per block
 dim3 blocks(N / TILE, N / TILE);             // one block per output tile
 matMulTiled&lt;&lt;&lt;blocks, threads&gt;&gt;&gt;(d_A, d_B, d_C, N);
 </pre>
-
-<h3>5.3 Line-by-Line Dissection</h3>
-
-<div class="diagram">
-  <svg width="720" height="360" viewBox="0 0 720 360">
-    <text x="360" y="22" text-anchor="middle" font-size="14" font-weight="bold" fill="#333">What Each Line of the Tiled Kernel Does</text>
-
-    <!-- Boxes mapping code to diagrams -->
-    <rect x="30" y="40" width="660" height="38" fill="#e8f4f8" stroke="#0066cc" stroke-width="1.5" rx="4"/>
-    <text x="45" y="58" font-size="11" font-family="Courier New" fill="#0066cc">__shared__ float As[TILE][TILE];</text>
-    <text x="45" y="72" font-size="9" fill="#333">→ Reserve 1 KB of on-chip SRAM per block; the block's "study table."</text>
-
-    <rect x="30" y="82" width="660" height="38" fill="#e3f2fd" stroke="#1565c0" stroke-width="1.5" rx="4"/>
-    <text x="45" y="100" font-size="11" font-family="Courier New" fill="#1565c0">int row = blockIdx.y * TILE + threadIdx.y;</text>
-    <text x="45" y="114" font-size="9" fill="#333">→ This thread's assigned row in the output matrix C. Also the row it must load from A.</text>
-
-    <rect x="30" y="124" width="660" height="38" fill="#e3f2fd" stroke="#1565c0" stroke-width="1.5" rx="4"/>
-    <text x="45" y="142" font-size="11" font-family="Courier New" fill="#1565c0">int col = blockIdx.x * TILE + threadIdx.x;</text>
-    <text x="45" y="156" font-size="9" fill="#333">→ This thread's assigned column in C. Also the column it must load from B.</text>
-
-    <rect x="30" y="166" width="660" height="38" fill="#e8f5e9" stroke="#2e7d32" stroke-width="1.5" rx="4"/>
-    <text x="45" y="184" font-size="11" font-family="Courier New" fill="#2e7d32">As[ty][tx] = A[row * N + (phase * TILE + tx)];</text>
-    <text x="45" y="198" font-size="9" fill="#333">→ Cooperative load: the (ty, tx)-th thread fetches exactly one element of the current A-tile.</text>
-
-    <rect x="30" y="208" width="660" height="38" fill="#e8f5e9" stroke="#2e7d32" stroke-width="1.5" rx="4"/>
-    <text x="45" y="226" font-size="11" font-family="Courier New" fill="#2e7d32">Bs[ty][tx] = B[(phase * TILE + ty) * N + col];</text>
-    <text x="45" y="240" font-size="9" fill="#333">→ Same, but for B — note that the ROW index is phase-dependent, not the column.</text>
-
-    <rect x="30" y="250" width="660" height="38" fill="#fff8e1" stroke="#f0a000" stroke-width="1.5" rx="4"/>
-    <text x="45" y="268" font-size="11" font-family="Courier New" fill="#b37700">__syncthreads();</text>
-    <text x="45" y="282" font-size="9" fill="#333">→ Barrier: pause until every thread in the block has finished writing to shared memory.</text>
-
-    <rect x="30" y="292" width="660" height="38" fill="#f3e5f5" stroke="#7b1fa2" stroke-width="1.5" rx="4"/>
-    <text x="45" y="310" font-size="11" font-family="Courier New" fill="#7b1fa2">for (k=0; k &lt; TILE; ++k) sum += As[ty][k] * Bs[k][tx];</text>
-    <text x="45" y="324" font-size="9" fill="#333">→ TILE multiply-adds using ONLY shared memory. Each As/Bs element is read TILE times total across the block.</text>
-
-    <rect x="30" y="334" width="660" height="20" fill="#fff8e1" stroke="#f0a000" stroke-width="1.5" rx="4"/>
-    <text x="45" y="349" font-size="11" font-family="Courier New" fill="#b37700">__syncthreads();  // end-of-phase barrier before overwriting shared memory</text>
-  </svg>
-  <div class="diagram-caption">Figure 5.1 — The tiled kernel in eight functional steps. Shared-memory declaration, index computation, cooperative load, barrier, compute, barrier.</div>
-</div>
 
 <!-- ================================================================== -->
 <div class="page-break"></div>
@@ -1078,13 +1024,7 @@ dim3 blocks( (N + TILE - 1) / TILE, (N + TILE - 1) / TILE );
 <div class="page-break"></div>
 <h2>8. Common Pitfalls and Debugging Tips</h2>
 
-<h3>8.1 Pitfall: Missing <code>__syncthreads()</code></h3>
-
-<p>
-The most common tiling bug. Symptoms: the kernel produces correct results for small matrices but wrong results — often non-deterministic — for larger ones. Rule of thumb: for every shared-memory load there is a <code>__syncthreads()</code>; for every end-of-phase there is a <code>__syncthreads()</code>.
-</p>
-
-<h3>8.2 Pitfall: <code>__syncthreads()</code> Inside a Conditional</h3>
+<h3>8.1 Pitfall: <code>__syncthreads()</code> Inside a Conditional</h3>
 
 <pre>
 if (row &lt; N) {
@@ -1094,22 +1034,22 @@ if (row &lt; N) {
 </pre>
 
 <p>
-If any thread in the block skips the barrier, <code>__syncthreads()</code> hangs the entire block forever. The barrier must be reached by <em>every</em> thread. Always place <code>__syncthreads()</code> in unconditional code.
+If any thread in the block skips the barrier, the block may hang or give wrong results. The barrier must be reached by <em>every</em> thread: put <code>__syncthreads()</code> in unconditional code, or under a condition that is the same for the whole block, like the phase loop in §5.1.
 </p>
 
-<h3>8.3 Pitfall: Shared-Memory Size Overflow</h3>
+<h3>8.2 Pitfall: Shared-Memory Size Overflow</h3>
 
 <p>
-A tile of 32 × 32 floats is 4 KB — fine. Two such tiles are 8 KB — also fine. But 64 × 64 would be 16 KB per tile, 32 KB for both, and you may begin to hit per-SM limits that shrink <em>occupancy</em> (resident warps as a fraction of the most the SM can hold). How much shared memory a block can afford on a given GPU is worked out in <a href="06_cuda_launch_design_chapter.html"><em>Designing Launch Dimensions</em></a>.
+A tile of 32 × 32 floats is 4 KB — fine. Two such tiles are 8 KB — also fine. But 64 × 64 would be 16 KB per tile, 32 KB for both, and you may begin to hit per-SM limits that shrink <em>occupancy</em> (resident warps as a fraction of the most the SM can hold), because every resident block takes its tiles out of the same per-SM shared memory.
 </p>
 
-<h3>8.4 Pitfall: Writing to the Wrong Index of the Shared Array</h3>
+<h3>8.3 Pitfall: Writing to the Wrong Index of the Shared Array</h3>
 
 <p>
 It is tempting to write <code>As[row][col]</code> instead of <code>As[threadIdx.y][threadIdx.x]</code>. The shared array is indexed by the thread's position <em>within the block</em>, not by the global row/column. Each block has its own private shared memory that starts over at <code>[0][0]</code>.
 </p>
 
-<h3>8.5 Debugging Technique: Serial Launch</h3>
+<h3>8.4 Debugging Technique: Serial Launch</h3>
 
 <p>
 Just like with grid-stride loops, you can shrink the launch to a single block for debugging. The block still needs all TILE × TILE threads, because they load each tile together:
@@ -1124,120 +1064,18 @@ Pick <em>N</em> = TILE so there is exactly one phase. Add <code>printf()</code> 
 </p>
 
 <!-- ================================================================== -->
-<h2>9. Beyond Matrix Multiplication — Other Tiled Kernels</h2>
-
-<p>
-Matrix multiplication is the clearest demonstration of tiling, but the same pattern appears in many kernels. Any time a computation has <em>data reuse</em> — the same input element contributes to many outputs — tiling is a candidate. Here are the usual suspects:
-</p>
-
-<ul>
-  <li><strong>2D convolution (stencils, blur, sharpen, etc.)</strong> — A convolution with a 5 × 5 kernel touches 25 input pixels for every output pixel. Adjacent output pixels share most of those inputs. A tile loads a block of the input image <em>plus a halo</em> (a border of neighboring pixels), lets every thread convolve against shared memory, and dramatically cuts global reads.</li>
-
-  <li><strong>Reduction (sum, max, mean)</strong> — While the "classic" reduction uses shared memory as a tree-shaped accumulator, the fundamental trick is the same: pull a chunk of data into shared memory once, then let the threads of the block cooperate using that chunk.</li>
-
-  <li><strong>Transpose</strong> — Naïve transpose has uncoalesced writes; a tiled transpose loads a 32 × 32 tile into shared memory with coalesced reads, then writes it out with coalesced writes.</li>
-
-  <li><strong>Deep-learning attention and softmax</strong> — The state-of-the-art "FlashAttention" kernel is, at its core, an elaborate tiling scheme for the K and V matrices of a transformer. The same idea scaled to a research paper.</li>
-</ul>
-
-<div class="analogy">
-  <div class="analogy-title">The Underlying Pattern</div>
-  Whenever you find yourself thinking <em>"many threads need to look at the same data"</em>, reach for a tile. Load the data once from global memory, barrier, let everyone read it, barrier, move on to the next tile. This single idiom powers most of the fast kernels you will ever write.
-</div>
-
-<!-- ================================================================== -->
-<h2>10. The Mental Model — Tying It All Together</h2>
-
-<div class="diagram">
-  <svg width="720" height="320" viewBox="0 0 720 320">
-    <text x="360" y="25" text-anchor="middle" font-size="16" font-weight="bold" fill="#333">The Unified Mental Model of Tiling</text>
-
-    <!-- Step 1 -->
-    <rect x="30" y="50" width="200" height="90" rx="8" fill="#e8f5e9" stroke="#2e7d32" stroke-width="2"/>
-    <text x="130" y="72" text-anchor="middle" font-size="12" font-weight="bold" fill="#2e7d32">1. Partition</text>
-    <text x="130" y="92" text-anchor="middle" font-size="10" fill="#333">Divide the input into</text>
-    <text x="130" y="106" text-anchor="middle" font-size="10" fill="#333">small square tiles</text>
-    <text x="130" y="122" text-anchor="middle" font-size="10" fill="#333">that fit in shared memory.</text>
-    <text x="130" y="136" text-anchor="middle" font-size="10" fill="#333">One block = one tile.</text>
-
-    <!-- Step 2 -->
-    <rect x="260" y="50" width="200" height="90" rx="8" fill="#e3f2fd" stroke="#1565c0" stroke-width="2"/>
-    <text x="360" y="72" text-anchor="middle" font-size="12" font-weight="bold" fill="#1565c0">2. Cooperate</text>
-    <text x="360" y="92" text-anchor="middle" font-size="10" fill="#333">Each thread loads ONE</text>
-    <text x="360" y="106" text-anchor="middle" font-size="10" fill="#333">element of the tile from</text>
-    <text x="360" y="122" text-anchor="middle" font-size="10" fill="#333">global memory into shared,</text>
-    <text x="360" y="136" text-anchor="middle" font-size="10" fill="#333">then __syncthreads().</text>
-
-    <!-- Step 3 -->
-    <rect x="490" y="50" width="200" height="90" rx="8" fill="#fce4ec" stroke="#c62828" stroke-width="2"/>
-    <text x="590" y="72" text-anchor="middle" font-size="12" font-weight="bold" fill="#c62828">3. Reuse</text>
-    <text x="590" y="92" text-anchor="middle" font-size="10" fill="#333">All threads consume</text>
-    <text x="590" y="106" text-anchor="middle" font-size="10" fill="#333">the shared tile many</text>
-    <text x="590" y="122" text-anchor="middle" font-size="10" fill="#333">times at SRAM speed,</text>
-    <text x="590" y="136" text-anchor="middle" font-size="10" fill="#333">then __syncthreads() again.</text>
-
-    <!-- Arrows between -->
-    <defs>
-      <marker id="arr_m" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
-        <polygon points="0 0, 8 3, 0 6" fill="#333"/>
-      </marker>
-    </defs>
-    <line x1="232" y1="95" x2="258" y2="95" stroke="#333" stroke-width="2" marker-end="url(#arr_m)"/>
-    <line x1="462" y1="95" x2="488" y2="95" stroke="#333" stroke-width="2" marker-end="url(#arr_m)"/>
-
-    <!-- Repeat arrow -->
-    <path d="M 590 143 Q 590 190 360 190 Q 130 190 130 143" stroke="#333" stroke-width="2" fill="none" stroke-dasharray="5,3" marker-end="url(#arr_m)"/>
-    <text x="360" y="183" text-anchor="middle" font-size="10" fill="#666" font-weight="bold">repeat for next tile (phase)</text>
-
-    <!-- Common rule box -->
-    <rect x="60" y="210" width="600" height="95" rx="10" fill="#fff8e1" stroke="#f9a825" stroke-width="3"/>
-    <text x="360" y="235" text-anchor="middle" font-size="15" font-weight="bold" fill="#e65100">The One Rule</text>
-
-    <text x="360" y="262" text-anchor="middle" font-size="12" fill="#333">
-      Every element fetched from global memory must be <strong>reused T times</strong> from shared memory,
-    </text>
-    <text x="360" y="280" text-anchor="middle" font-size="12" fill="#333">
-      where <em>T</em> = tile size. That single fact divides your memory traffic by <em>T</em>,
-    </text>
-    <text x="360" y="298" text-anchor="middle" font-size="12" fill="#333">
-      and moves a memory-bound kernel toward the compute roof.
-    </text>
-  </svg>
-  <div class="diagram-caption">Figure 10.1 — Tiling in three steps. Every shared-memory algorithm follows this cycle: partition, cooperatively load with a barrier, reuse at SRAM speed with another barrier.</div>
-</div>
-
-<h2>11. Summary</h2>
-
-<p>
-Tiling is the pattern that moves a CUDA kernel from the slow lane of global memory into the fast lane of on-chip SRAM. It rests on a handful of ideas that, together, are enough to write fast kernels for most data-parallel problems:
-</p>
+<h2>9. Key Takeaways</h2>
 
 <ol>
-  <li><strong>The Problem:</strong> Global memory is 20–40× slower than shared memory. A naïve kernel re-fetches the same data over and over, wasting the GPU's bandwidth.</li>
-
-  <li><strong>The Solution:</strong> Partition the input into tiles that fit in shared memory. Each block cooperatively loads one tile, barriers, computes using shared memory, barriers again, then moves to the next tile.</li>
-
-  <li><strong>The Formula:</strong> Tiling with tile size <em>T</em> divides global memory traffic by exactly <em>T</em>. Arithmetic intensity scales from 0.25 FLOP/byte (naïve) to <em>T</em>/4 FLOP/byte (tiled).</li>
-
-  <li><strong>The Two Barriers:</strong> One after the load (so compute can read safely), one after the compute (so the next load can overwrite safely).</li>
-
-  <li><strong>The Boundary Fix:</strong> When dimensions are not multiples of the tile, pad shared memory with zeros and guard the final write.</li>
-
-  <li><strong>Beyond matmul:</strong> The same pattern powers convolutions, stencils, reductions, transposes, attention — any kernel with data reuse.</li>
+  <li>A naïve matrix multiply fetches every input element <em>N</em> times from global memory, which is 20–40× slower than shared memory. Tiling loads each element once per block that needs it and lets the block's threads reuse it from shared memory.</li>
+  <li>The cycle is always the same: each thread loads one element of the tile, <code>__syncthreads()</code>, every thread computes from the shared tile, then <code>__syncthreads()</code> again before the next tile overwrites it.</li>
+  <li>A tile size of <em>T</em> divides global-memory traffic by <em>T</em> and raises arithmetic intensity from 0.25 to <em>T</em>/4 FLOP/byte, which moves a memory-bound kernel toward the compute roof.</li>
+  <li>When the matrix size is not a multiple of <em>T</em>, threads outside the matrix load zeros into shared memory and skip the final write; the compute loop is unchanged.</li>
+  <li>The same load-once, reuse-many pattern speeds up any kernel where many threads read the same data, such as convolutions, stencils and attention.</li>
 </ol>
 
-<div class="key-concept">
-  <div class="key-concept-title">The One Idea to Remember</div>
-  <p style="font-size: 14pt; text-align: center; margin: 10px 0;">
-    <strong>Load once from global, barrier, reuse many times from shared, barrier, repeat.</strong>
-  </p>
-  <p style="font-size: 12pt; text-align: center;">
-    If you internalize that single sentence, tiling — and most of the high-performance CUDA that builds on it — is yours.
-  </p>
-</div>
-
 <p>
-With grid-stride loops you learned how to make a kernel <em>correct</em> for any input size. With tiling you have now learned how to make the same kernel <em>fast</em>. Together they are the two patterns that will carry you through the first several years of a GPU-programming career.
+Real launches also have fewer blocks than output tiles. The next chapter, <a href="04_cuda_combined_example_chapter.html"><em>Worked Example</em></a>, adds a grid-stride loop over tiles to this kernel and traces it by hand, partial tiles included.
 </p>
 
 <hr style="margin-top: 50px; border: none; border-top: 2px solid #333;"/>
@@ -1250,7 +1088,7 @@ End of Chapter — Tiled Shared-Memory Kernels in CUDA
 </div>
 <div id="ai-disclaimer-banner" style="margin:60px auto 40px;padding-top:20px;border-top:1px solid #ddd;max-width:880px;font-family:'Helvetica Neue',Arial,sans-serif;font-size:10.5pt;color:#555;line-height:1.6">
   <strong style="color:#333">About this page.</strong>
-  The prose here was <em>written by AI</em>. The questions, the learning path, and the decisions about what to include are mine &mdash; I wanted to learn CUDA properly and used AI to help me turn my scratch notes into readable chapters. Please cross-reference with authoritative sources (<a href="https://docs.nvidia.com/cuda/" style="color:#0066cc">NVIDIA CUDA Programming Guide</a>, the <em>Programming Massively Parallel Processors</em> textbook, etc.) before relying on anything here for production work.
+  The prose here was <em>written using AI</em>. The questions, the learning path, and the decisions about what to include are mine &mdash; I wanted to learn CUDA properly and used AI to help me turn my scratch notes into readable chapters. Please cross-reference with authoritative sources (<a href="https://docs.nvidia.com/cuda/" style="color:#0066cc">NVIDIA CUDA Programming Guide</a>, the <em>Programming Massively Parallel Processors</em> textbook, etc.) before relying on anything here for production work.
   &nbsp;&middot;&nbsp;
 </div>
 </body>

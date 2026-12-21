@@ -376,13 +376,6 @@ What they do is use a <strong>common piece of memory</strong> that both of them 
   <div class="diagram-caption">Figure 6.1 — The three-step pattern. In step 1, each thread writes its own value to its own slot — no thread is reading anything from anyone else. In step 2, everyone waits. In step 3, any thread may read any slot. Thread 0 reading s[2] isn't "reaching into" Thread 2 — it's just looking at a slot in a common memory region that happens to have been written by Thread 2.</div>
 </div>
 
-<div class="key-concept">
-  <div class="key-concept-title">The Correct Way to Say It</div>
-  <p>Instead of saying <em>"thread A gets data from thread B"</em>, say:</p>
-  <p style="text-align: center; font-size: 13pt; font-weight: bold; margin: 15px 0;">"Thread A reads a shared-memory slot that happens to have been written by thread B."</p>
-  <p>Both threads are reading and writing the <em>same chunk of memory</em>. Neither thread is touching the other. The shared memory is the medium. The <code>__syncthreads()</code> call is the handshake that makes the writes visible before any read begins.</p>
-</div>
-
 <!-- ================================================================== -->
 <h2>7. Why Threads in Different Blocks Can't Talk</h2>
 
@@ -595,7 +588,7 @@ An A100, for example, has 108 SMs that each hold up to 2,048 threads, so at most
 </p>
 
 <p>
-<strong>Occupancy</strong> measures how full an SM is: resident warps divided by the most the SM can hold. An A100 SM holds 64 warps, so 48 resident warps is 75% occupancy. Higher occupancy gives the scheduler more warps to choose from, but it is a means, not a goal. Four limits decide it — threads per SM, blocks per SM, registers and shared memory — and <a href="06_cuda_launch_design_chapter.html"><em>Designing Launch Dimensions</em></a> works through them.
+<strong>Occupancy</strong> measures how full an SM is: resident warps divided by the most the SM can hold. An A100 SM holds 64 warps, so 48 resident warps is 75% occupancy. Higher occupancy gives the scheduler more warps to choose from, but it is a means, not a goal. Four per-SM limits decide it — how many blocks, threads, bytes of shared memory and registers one SM can hold — and every resident block uses up part of each.
 </p>
 
 <!-- ================================================================== -->
@@ -663,10 +656,6 @@ Now trace it line by line, being careful about <em>who writes what</em> and <em>
 Now look carefully at the "After read" row. <strong>Thread 0 read the values 20, 30, and 40 — values written by Threads 1, 2, and 3.</strong> That's what people mean when they say "threads cooperate" or "Thread 0 used the other threads' data."
 </p>
 
-<p>
-But notice: thread 0 did <em>not</em> contact thread 1. It did <em>not</em> peek at thread 1's registers. It did <em>not</em> send a message. All it did was read <code>s[1]</code> — a slot in the shared array that happened to have been written by thread 1 in the previous step. The shared array is the <em>only</em> medium. The barrier is the <em>only</em> synchronization.
-</p>
-
 <!-- ================================================================== -->
 <h2>12. Common Misconceptions, Cleared Up</h2>
 
@@ -676,7 +665,7 @@ But notice: thread 0 did <em>not</em> contact thread 1. It did <em>not</em> peek
 </div>
 <div class="truth-box">
   <div class="truth-title">Truth</div>
-  Threads cannot see each other's registers, ever. All inter-thread communication within a block happens through <strong>shared memory</strong> (or, on newer GPUs, through warp-level intrinsics like <code>__shfl_sync</code>). The sender thread writes a slot; the receiver thread reads that slot. They are communicating through a shared mailbox, not point-to-point.
+  A thread cannot read another thread's variables directly. Within a block, threads communicate through <strong>shared memory</strong> (§6); within a warp, shuffle intrinsics such as <code>__shfl_sync</code> can also pass register values between threads.
 </div>
 
 <div class="myth-box">
@@ -690,24 +679,6 @@ But notice: thread 0 did <em>not</em> contact thread 1. It did <em>not</em> peek
 
 <div class="myth-box">
   <div class="myth-title">Misconception 3</div>
-  "When the GPU runs out of execution units, it has to pause one warp and resume it later, saving all its state."
-</div>
-<div class="truth-box">
-  <div class="truth-title">Truth</div>
-  All resident warps on an SM have their complete register state alive on the SM simultaneously. Switching between them costs nothing. Warps that aren't ready (because they are waiting on memory or at a barrier) simply don't get picked. Warps that are ready get an instruction issued. Zero state moves.
-</div>
-
-<div class="myth-box">
-  <div class="myth-title">Misconception 4</div>
-  "A single thread can be split across cores to run faster."
-</div>
-<div class="truth-box">
-  <div class="truth-title">Truth</div>
-  A thread is the atomic unit of execution. It runs as part of its warp, which runs on a single SM. Threads don't move or split. If you want more parallelism, you launch more threads — not faster threads.
-</div>
-
-<div class="myth-box">
-  <div class="myth-title">Misconception 5</div>
   "I should put as many values as possible into shared memory because it's fast."
 </div>
 <div class="truth-box">
@@ -716,7 +687,7 @@ But notice: thread 0 did <em>not</em> contact thread 1. It did <em>not</em> peek
 </div>
 
 <div class="myth-box">
-  <div class="myth-title">Misconception 6</div>
+  <div class="myth-title">Misconception 4</div>
   "__syncthreads() syncs all the threads in the kernel."
 </div>
 <div class="truth-box">
@@ -749,7 +720,7 @@ The rest of the series builds on this model, in this order:
 <ol>
   <li><a href="02_cuda_grid_stride_chapter.html"><strong>Grid-Stride Loops</strong></a> — how a fixed number of threads can cover an arbitrarily large dataset, correctly.</li>
   <li><a href="03_cuda_tiled_memory_chapter.html"><strong>Tiled Shared-Memory Kernels</strong></a> — how to make the same kernel <em>fast</em> by reusing data in shared memory.</li>
-  <li><a href="04_cuda_combined_example_chapter.html"><strong>A Worked Example</strong></a> — how both patterns combine in one real kernel, traced by hand.</li>
+  <li><a href="04_cuda_combined_example_chapter.html"><strong>Worked Example</strong></a> — how both patterns combine in one real kernel, traced by hand.</li>
   <li><a href="06_cuda_launch_design_chapter.html"><strong>Designing Launch Dimensions</strong></a> — how to choose block, tile and grid sizes from the hardware's limits.</li>
 </ol>
 
@@ -763,7 +734,7 @@ End of Primer — CUDA Foundations
 </div>
 <div id="ai-disclaimer-banner" style="margin:60px auto 40px;padding-top:20px;border-top:1px solid #ddd;max-width:880px;font-family:'Helvetica Neue',Arial,sans-serif;font-size:10.5pt;color:#555;line-height:1.6">
   <strong style="color:#333">About this page.</strong>
-  The prose here was <em>written by AI</em>. The questions, the learning path, and the decisions about what to include are mine &mdash; I wanted to learn CUDA properly and used AI to help me turn my scratch notes into readable chapters. Please cross-reference with authoritative sources (<a href="https://docs.nvidia.com/cuda/" style="color:#0066cc">NVIDIA CUDA Programming Guide</a>, the <em>Programming Massively Parallel Processors</em> textbook, etc.) before relying on anything here for production work.
+  The prose here was <em>written using AI</em>. The questions, the learning path, and the decisions about what to include are mine &mdash; I wanted to learn CUDA properly and used AI to help me turn my scratch notes into readable chapters. Please cross-reference with authoritative sources (<a href="https://docs.nvidia.com/cuda/" style="color:#0066cc">NVIDIA CUDA Programming Guide</a>, the <em>Programming Massively Parallel Processors</em> textbook, etc.) before relying on anything here for production work.
   &nbsp;&middot;&nbsp;
 </div>
 </body>

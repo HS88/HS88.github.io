@@ -19,36 +19,25 @@
   <ol>
     <li>The Problem: More Data Than Threads</li>
     <li>The Naïve Approach and Its Limitations</li>
-    <li>The Grid-Stride Loop — Core Idea
-      <ol>
-        <li>The Formula</li>
-        <li>A Complete Walkthrough</li>
-      </ol>
-    </li>
+    <li>The Grid-Stride Loop — Core Idea</li>
     <li>1D Grid-Stride Loops (Lines of Threads)
       <ol>
         <li>Visual Walkthrough</li>
         <li>Code Pattern</li>
-        <li>Traced Execution Example</li>
       </ol>
     </li>
     <li>2D Grid-Stride Loops (Rectangles of Threads)
       <ol>
+        <li>Coordinate Computation</li>
         <li>Visual Walkthrough</li>
         <li>Code Pattern</li>
         <li>Matrix Processing Example</li>
       </ol>
     </li>
-    <li>3D Grid-Stride Loops (Volumes of Threads)
-      <ol>
-        <li>Visual Walkthrough</li>
-        <li>Code Pattern</li>
-        <li>Volumetric Data Example</li>
-      </ol>
-    </li>
+    <li>3D Grid-Stride Loops (Volumes of Threads)</li>
     <li>Why Grid-Stride Loops Are Superior</li>
     <li>Common Pitfalls and Debugging Tips</li>
-    <li>Summary and The One Rule</li>
+    <li>Key Takeaways</li>
   </ol>
 </div>
 
@@ -90,7 +79,7 @@ __global__ void doubleElements(float* A, int N) {
 // Host launch:
 int threadsPerBlock = 256;
 int numBlocks = (N + threadsPerBlock - 1) / threadsPerBlock;  // ceiling division
-doubleElements<<<numBlocks, threadsPerBlock>>>(d_A, N);
+doubleElements&lt;&lt;&lt;numBlocks, threadsPerBlock&gt;&gt;&gt;(d_A, N);
 </pre>
 
 <p>
@@ -98,7 +87,7 @@ Let us unpack this code visually. Suppose <strong>N = 10</strong> and we choose 
 </p>
 
 <div class="diagram">
-  <svg width="720" height="740" viewBox="0 0 720 740">
+  <svg width="720" height="610" viewBox="0 0 720 610">
     <!-- ============================================================ -->
     <!-- PART 1: Host-side launch configuration                        -->
     <!-- ============================================================ -->
@@ -214,114 +203,52 @@ Let us unpack this code visually. Suppose <strong>N = 10</strong> and we choose 
       <text x="400" y="35" text-anchor="middle" font-size="10" font-family="Courier New" font-weight="bold" fill="#2e7d32">= 0</text>
       <text x="530" y="35" text-anchor="middle" font-size="8" fill="#2e7d32">A[0] × 2 ✓</text>
 
-      <rect x="0" y="40" width="620" height="18" fill="#f1f8e9"/>
-      <text x="32" y="53" text-anchor="middle" font-size="8" font-family="Courier New" fill="#225522">Blk0-T1</text>
-      <text x="120" y="53" text-anchor="middle" font-size="9" font-family="Courier New">0</text>
+      <!-- Block 1, thread 1 -->
+      <rect x="0" y="40" width="620" height="18" fill="#e8f0fe"/>
+      <text x="32" y="53" text-anchor="middle" font-size="8" font-family="Courier New" fill="#0d47a1">Blk1-T1</text>
+      <text x="120" y="53" text-anchor="middle" font-size="9" font-family="Courier New">1</text>
       <text x="210" y="53" text-anchor="middle" font-size="9" font-family="Courier New">× 4</text>
       <text x="300" y="53" text-anchor="middle" font-size="9" font-family="Courier New">+ 1</text>
-      <text x="400" y="53" text-anchor="middle" font-size="10" font-family="Courier New" font-weight="bold" fill="#2e7d32">= 1</text>
-      <text x="530" y="53" text-anchor="middle" font-size="8" fill="#2e7d32">A[1] × 2 ✓</text>
+      <text x="400" y="53" text-anchor="middle" font-size="10" font-family="Courier New" font-weight="bold" fill="#1565c0">= 5</text>
+      <text x="530" y="53" text-anchor="middle" font-size="8" fill="#1565c0">A[5] × 2 ✓</text>
 
-      <rect x="0" y="58" width="620" height="18" fill="#e8f5e9"/>
-      <text x="32" y="71" text-anchor="middle" font-size="8" font-family="Courier New" fill="#225522">Blk0-T2</text>
-      <text x="120" y="71" text-anchor="middle" font-size="9" font-family="Courier New">0</text>
+      <!-- Block 2, thread 1: the last active thread -->
+      <rect x="0" y="58" width="620" height="18" fill="#f8e0ee"/>
+      <text x="32" y="71" text-anchor="middle" font-size="8" font-family="Courier New" fill="#4a148c">Blk2-T1</text>
+      <text x="120" y="71" text-anchor="middle" font-size="9" font-family="Courier New">2</text>
       <text x="210" y="71" text-anchor="middle" font-size="9" font-family="Courier New">× 4</text>
-      <text x="300" y="71" text-anchor="middle" font-size="9" font-family="Courier New">+ 2</text>
-      <text x="400" y="71" text-anchor="middle" font-size="10" font-family="Courier New" font-weight="bold" fill="#2e7d32">= 2</text>
-      <text x="530" y="71" text-anchor="middle" font-size="8" fill="#2e7d32">A[2] × 2 ✓</text>
+      <text x="300" y="71" text-anchor="middle" font-size="9" font-family="Courier New">+ 1</text>
+      <text x="400" y="71" text-anchor="middle" font-size="10" font-family="Courier New" font-weight="bold" fill="#7b1fa2">= 9</text>
+      <text x="530" y="71" text-anchor="middle" font-size="8" fill="#7b1fa2">A[9] × 2 ✓</text>
 
-      <rect x="0" y="76" width="620" height="18" fill="#f1f8e9"/>
-      <text x="32" y="89" text-anchor="middle" font-size="8" font-family="Courier New" fill="#225522">Blk0-T3</text>
-      <text x="120" y="89" text-anchor="middle" font-size="9" font-family="Courier New">0</text>
-      <text x="210" y="89" text-anchor="middle" font-size="9" font-family="Courier New">× 4</text>
-      <text x="300" y="89" text-anchor="middle" font-size="9" font-family="Courier New">+ 3</text>
-      <text x="400" y="89" text-anchor="middle" font-size="10" font-family="Courier New" font-weight="bold" fill="#2e7d32">= 3</text>
-      <text x="530" y="89" text-anchor="middle" font-size="8" fill="#2e7d32">A[3] × 2 ✓</text>
-
-      <!-- Block 1 rows -->
-      <rect x="0" y="94" width="620" height="18" fill="#e3f2fd"/>
-      <text x="32" y="107" text-anchor="middle" font-size="8" font-family="Courier New" fill="#0d47a1">Blk1-T0</text>
-      <text x="120" y="107" text-anchor="middle" font-size="9" font-family="Courier New">1</text>
-      <text x="210" y="107" text-anchor="middle" font-size="9" font-family="Courier New">× 4</text>
-      <text x="300" y="107" text-anchor="middle" font-size="9" font-family="Courier New">+ 0</text>
-      <text x="400" y="107" text-anchor="middle" font-size="10" font-family="Courier New" font-weight="bold" fill="#1565c0">= 4</text>
-      <text x="530" y="107" text-anchor="middle" font-size="8" fill="#1565c0">A[4] × 2 ✓</text>
-
-      <rect x="0" y="112" width="620" height="18" fill="#e8f0fe"/>
-      <text x="32" y="125" text-anchor="middle" font-size="8" font-family="Courier New" fill="#0d47a1">Blk1-T1</text>
-      <text x="120" y="125" text-anchor="middle" font-size="9" font-family="Courier New">1</text>
-      <text x="210" y="125" text-anchor="middle" font-size="9" font-family="Courier New">× 4</text>
-      <text x="300" y="125" text-anchor="middle" font-size="9" font-family="Courier New">+ 1</text>
-      <text x="400" y="125" text-anchor="middle" font-size="10" font-family="Courier New" font-weight="bold" fill="#1565c0">= 5</text>
-      <text x="530" y="125" text-anchor="middle" font-size="8" fill="#1565c0">A[5] × 2 ✓</text>
-
-      <rect x="0" y="130" width="620" height="18" fill="#e3f2fd"/>
-      <text x="32" y="143" text-anchor="middle" font-size="8" font-family="Courier New" fill="#0d47a1">Blk1-T2</text>
-      <text x="120" y="143" text-anchor="middle" font-size="9" font-family="Courier New">1</text>
-      <text x="210" y="143" text-anchor="middle" font-size="9" font-family="Courier New">× 4</text>
-      <text x="300" y="143" text-anchor="middle" font-size="9" font-family="Courier New">+ 2</text>
-      <text x="400" y="143" text-anchor="middle" font-size="10" font-family="Courier New" font-weight="bold" fill="#1565c0">= 6</text>
-      <text x="530" y="143" text-anchor="middle" font-size="8" fill="#1565c0">A[6] × 2 ✓</text>
-
-      <rect x="0" y="148" width="620" height="18" fill="#e8f0fe"/>
-      <text x="32" y="161" text-anchor="middle" font-size="8" font-family="Courier New" fill="#0d47a1">Blk1-T3</text>
-      <text x="120" y="161" text-anchor="middle" font-size="9" font-family="Courier New">1</text>
-      <text x="210" y="161" text-anchor="middle" font-size="9" font-family="Courier New">× 4</text>
-      <text x="300" y="161" text-anchor="middle" font-size="9" font-family="Courier New">+ 3</text>
-      <text x="400" y="161" text-anchor="middle" font-size="10" font-family="Courier New" font-weight="bold" fill="#1565c0">= 7</text>
-      <text x="530" y="161" text-anchor="middle" font-size="8" fill="#1565c0">A[7] × 2 ✓</text>
-
-      <!-- Block 2 rows -->
-      <rect x="0" y="166" width="620" height="18" fill="#fce4ec"/>
-      <text x="32" y="179" text-anchor="middle" font-size="8" font-family="Courier New" fill="#4a148c">Blk2-T0</text>
-      <text x="120" y="179" text-anchor="middle" font-size="9" font-family="Courier New">2</text>
-      <text x="210" y="179" text-anchor="middle" font-size="9" font-family="Courier New">× 4</text>
-      <text x="300" y="179" text-anchor="middle" font-size="9" font-family="Courier New">+ 0</text>
-      <text x="400" y="179" text-anchor="middle" font-size="10" font-family="Courier New" font-weight="bold" fill="#7b1fa2">= 8</text>
-      <text x="530" y="179" text-anchor="middle" font-size="8" fill="#7b1fa2">A[8] × 2 ✓</text>
-
-      <rect x="0" y="184" width="620" height="18" fill="#f8e0ee"/>
-      <text x="32" y="197" text-anchor="middle" font-size="8" font-family="Courier New" fill="#4a148c">Blk2-T1</text>
-      <text x="120" y="197" text-anchor="middle" font-size="9" font-family="Courier New">2</text>
-      <text x="210" y="197" text-anchor="middle" font-size="9" font-family="Courier New">× 4</text>
-      <text x="300" y="197" text-anchor="middle" font-size="9" font-family="Courier New">+ 1</text>
-      <text x="400" y="197" text-anchor="middle" font-size="10" font-family="Courier New" font-weight="bold" fill="#7b1fa2">= 9</text>
-      <text x="530" y="197" text-anchor="middle" font-size="8" fill="#7b1fa2">A[9] × 2 ✓</text>
-
-      <!-- Idle threads (i >= N) -->
-      <rect x="0" y="202" width="620" height="18" fill="#f5f5f5"/>
-      <text x="32" y="215" text-anchor="middle" font-size="8" font-family="Courier New" fill="#999">Blk2-T2</text>
-      <text x="120" y="215" text-anchor="middle" font-size="9" font-family="Courier New" fill="#999">2</text>
-      <text x="210" y="215" text-anchor="middle" font-size="9" font-family="Courier New" fill="#999">× 4</text>
-      <text x="300" y="215" text-anchor="middle" font-size="9" font-family="Courier New" fill="#999">+ 2</text>
-      <text x="400" y="215" text-anchor="middle" font-size="10" font-family="Courier New" font-weight="bold" fill="#c62828">= 10</text>
-      <text x="530" y="215" text-anchor="middle" font-size="8" fill="#c62828">10 ≥ N → IDLE</text>
-
-      <rect x="0" y="220" width="620" height="18" fill="#fafafa"/>
-      <text x="32" y="233" text-anchor="middle" font-size="8" font-family="Courier New" fill="#999">Blk2-T3</text>
-      <text x="120" y="233" text-anchor="middle" font-size="9" font-family="Courier New" fill="#999">2</text>
-      <text x="210" y="233" text-anchor="middle" font-size="9" font-family="Courier New" fill="#999">× 4</text>
-      <text x="300" y="233" text-anchor="middle" font-size="9" font-family="Courier New" fill="#999">+ 3</text>
-      <text x="400" y="233" text-anchor="middle" font-size="10" font-family="Courier New" font-weight="bold" fill="#c62828">= 11</text>
-      <text x="530" y="233" text-anchor="middle" font-size="8" fill="#c62828">11 ≥ N → IDLE</text>
+      <!-- Block 2, thread 2: the first idle thread (i >= N) -->
+      <rect x="0" y="76" width="620" height="18" fill="#f5f5f5"/>
+      <text x="32" y="89" text-anchor="middle" font-size="8" font-family="Courier New" fill="#999">Blk2-T2</text>
+      <text x="120" y="89" text-anchor="middle" font-size="9" font-family="Courier New" fill="#999">2</text>
+      <text x="210" y="89" text-anchor="middle" font-size="9" font-family="Courier New" fill="#999">× 4</text>
+      <text x="300" y="89" text-anchor="middle" font-size="9" font-family="Courier New" fill="#999">+ 2</text>
+      <text x="400" y="89" text-anchor="middle" font-size="10" font-family="Courier New" font-weight="bold" fill="#c62828">= 10</text>
+      <text x="530" y="89" text-anchor="middle" font-size="8" fill="#c62828">10 ≥ N → IDLE</text>
 
       <!-- Border -->
-      <rect x="0" y="0" width="620" height="238" fill="none" stroke="#999" stroke-width="1" rx="3"/>
+      <rect x="0" y="0" width="620" height="94" fill="none" stroke="#999" stroke-width="1" rx="3"/>
 
       <!-- Boundary line -->
-      <line x1="0" y1="202" x2="620" y2="202" stroke="#c62828" stroke-width="2" stroke-dasharray="6,3"/>
-      <text x="624" y="196" font-size="8" fill="#c62828" font-weight="bold">← if (i &lt; N)</text>
-      <text x="624" y="210" font-size="8" fill="#c62828" font-weight="bold">   boundary</text>
-      <text x="624" y="224" font-size="8" fill="#c62828" font-weight="bold">   (N = 10)</text>
+      <line x1="0" y1="76" x2="620" y2="76" stroke="#c62828" stroke-width="2" stroke-dasharray="6,3"/>
+      <text x="624" y="70" font-size="8" fill="#c62828" font-weight="bold">← if (i &lt; N)</text>
+      <text x="624" y="84" font-size="8" fill="#c62828" font-weight="bold">   boundary</text>
+      <text x="624" y="98" font-size="8" fill="#c62828" font-weight="bold">   (N = 10)</text>
+
+      <text x="0" y="110" font-size="8" font-style="italic" fill="#777">4 of the 12 threads shown; the other 8 follow the same pattern.</text>
     </g>
 
     <!-- ============================================================ -->
     <!-- PART 4: Data array mapping                                    -->
     <!-- ============================================================ -->
-    <text x="50" y="520" font-size="12" font-weight="bold" fill="#333">Step 3 — 1:1 Thread-to-Element Mapping in Memory:</text>
+    <text x="50" y="390" font-size="12" font-weight="bold" fill="#333">Step 3 — 1:1 Thread-to-Element Mapping in Memory:</text>
 
     <!-- Array A -->
-    <g transform="translate(50, 530)">
+    <g transform="translate(50, 400)">
       <text x="0" y="14" font-size="10" fill="#555">Array A:</text>
 
       <rect x="70" y="0" width="50" height="30" fill="#a5d6a7" stroke="#388e3c" stroke-width="1.5"/>
@@ -384,20 +311,20 @@ Let us unpack this code visually. Suppose <strong>N = 10</strong> and we choose 
     <!-- ============================================================ -->
     <!-- PART 5: Code line annotations                                 -->
     <!-- ============================================================ -->
-    <rect x="30" y="620" width="660" height="108" rx="6" fill="#f8f8f0" stroke="#999" stroke-width="1"/>
-    <text x="50" y="642" font-size="12" font-weight="bold" fill="#333">Code ↔ Diagram Mapping</text>
+    <rect x="30" y="490" width="660" height="108" rx="6" fill="#f8f8f0" stroke="#999" stroke-width="1"/>
+    <text x="50" y="512" font-size="12" font-weight="bold" fill="#333">Code ↔ Diagram Mapping</text>
 
-    <text x="60" y="664" font-size="10" font-family="Courier New" fill="#0066cc">int i = blockIdx.x * blockDim.x + threadIdx.x;</text>
-    <text x="470" y="664" font-size="9" fill="#555">→ Step 2 table above</text>
+    <text x="60" y="534" font-size="10" font-family="Courier New" fill="#0066cc">int i = blockIdx.x * blockDim.x + threadIdx.x;</text>
+    <text x="470" y="534" font-size="9" fill="#555">→ Step 2 table above</text>
 
-    <text x="60" y="684" font-size="10" font-family="Courier New" fill="#c62828">if (i &lt; N)</text>
-    <text x="470" y="684" font-size="9" fill="#555">→ Red dashed line: threads 10,11 skip</text>
+    <text x="60" y="554" font-size="10" font-family="Courier New" fill="#c62828">if (i &lt; N)</text>
+    <text x="470" y="554" font-size="9" fill="#555">→ Red dashed line: threads 10,11 skip</text>
 
-    <text x="60" y="704" font-size="10" font-family="Courier New" fill="#2e7d32">A[i] = A[i] * 2.0f;</text>
-    <text x="470" y="704" font-size="9" fill="#555">→ Step 3: each thread writes one cell</text>
+    <text x="60" y="574" font-size="10" font-family="Courier New" fill="#2e7d32">A[i] = A[i] * 2.0f;</text>
+    <text x="470" y="574" font-size="9" fill="#555">→ Step 3: each thread writes one cell</text>
 
-    <text x="60" y="724" font-size="10" font-family="Courier New" fill="#7b1fa2">numBlocks = (N + 255) / 256;</text>
-    <text x="470" y="724" font-size="9" fill="#555">→ Step 0: guarantees enough threads</text>
+    <text x="60" y="594" font-size="10" font-family="Courier New" fill="#7b1fa2">numBlocks = (N + 255) / 256;</text>
+    <text x="470" y="594" font-size="9" fill="#555">→ Step 0: guarantees enough threads</text>
   </svg>
   <div class="diagram-caption">Figure 2.1 — Complete anatomy of the naïve one-thread-per-element kernel. N = 10, threadsPerBlock = 4, numBlocks = 3 (12 total threads). Each thread computes a unique global ID. Threads with i ≥ N (the red dashed boundary) skip the work. The last two threads in Block 2 are wasted.</div>
 </div>
@@ -418,7 +345,7 @@ This works perfectly for small to moderate values of <em>N</em>. But it has seve
 
 <div class="note-box">
   <div class="note-box-title">Why Not Just Launch Enough Threads?</div>
-  For an array of 10 billion elements, the naïve approach requires ~39 million blocks (at 256 threads each). While this is within limits for the x-dimension on modern GPUs, it creates enormous scheduling overhead. A grid-stride loop lets you use a reasonable number of blocks — say, a few thousand — and still cover all 10 billion elements.
+  For an array of 10 billion elements, the naïve approach requires ~39 million blocks (at 256 threads each). That is within the x-dimension limit on modern GPUs, but every one of those blocks has to be scheduled, and any setup a thread does before its work is repeated for every element. A grid-stride loop covers all 10 billion elements with a few thousand blocks and does that setup once per thread.
 </div>
 
 <!-- ================================================================== -->
@@ -432,8 +359,6 @@ The grid-stride loop solves the above problems with a straightforward idea:
   <div class="key-concept-title">The Grid-Stride Loop Pattern</div>
   <p>Each thread starts at its unique global index. Then, instead of stopping after processing one element, the thread <strong>jumps forward</strong> by the total number of threads in the entire grid and processes the next element. It repeats this until it has walked past the end of the data.</p>
 </div>
-
-<h3>3.1 The Formula</h3>
 
 <p>
 For a 1D grid-stride loop, the pattern is:
@@ -456,31 +381,6 @@ for (int i = index; i < N; i += stride) {
   <li>The <code>for</code> loop — Starting at <code>index</code>, the thread jumps forward by <code>stride</code> each iteration, processing elements at positions <code>index</code>, <code>index + stride</code>, <code>index + 2×stride</code>, and so on.</li>
 </ul>
 
-<h3>3.2 A Complete Walkthrough — The "Bucket Brigade" Analogy</h3>
-
-<div class="analogy">
-  <div class="analogy-title">Analogy: The Bucket Brigade</div>
-  <p>
-  Imagine you have 30 buckets of water lined up in a row, and you have 12 firefighters. You could assign firefighter #0 to bucket #0, firefighter #1 to bucket #1, and so on. But you only have 12 firefighters, not 30!
-  </p>
-  <p>
-  With a grid-stride approach, each firefighter starts at their number, empties that bucket, then jumps ahead by 12 (the total number of firefighters):
-  </p>
-  <ul>
-    <li>Firefighter 0 handles buckets: 0, 12, 24</li>
-    <li>Firefighter 1 handles buckets: 1, 13, 25</li>
-    <li>Firefighter 2 handles buckets: 2, 14, 26</li>
-    <li>…</li>
-    <li>Firefighter 5 handles buckets: 5, 17, 29</li>
-    <li>Firefighter 6 handles buckets: 6, 18 (no 30—we're done!)</li>
-    <li>…</li>
-    <li>Firefighter 11 handles buckets: 11, 23 (no 35—we're done!)</li>
-  </ul>
-  <p>
-  Every bucket gets emptied exactly once, and no firefighter sits idle until all buckets up to their last one are covered.
-  </p>
-</div>
-
 <!-- ================================================================== -->
 <div class="page-break"></div>
 <h2>4. 1D Grid-Stride Loops — Lines of Threads</h2>
@@ -500,66 +400,6 @@ Let us work through a concrete example. Suppose we have:
   <li><strong>4 threads per block</strong> (<code>blockDim.x = 4</code>)</li>
   <li>Therefore, <strong>total threads = 12</strong>, and the <strong>stride = 12</strong></li>
 </ul>
-
-<div class="diagram">
-  <svg width="720" height="200" viewBox="0 0 720 200">
-    <text x="360" y="20" text-anchor="middle" font-size="14" font-weight="bold" fill="#333">1D Grid: 3 Blocks × 4 Threads = 12 Total Threads</text>
-
-    <!-- Block 0 -->
-    <rect x="30" y="40" width="200" height="55" rx="5" fill="#fff3e0" stroke="#e67700" stroke-width="2"/>
-    <text x="130" y="58" text-anchor="middle" font-size="11" font-weight="bold" fill="#e67700">Block 0</text>
-    <rect x="42" y="65" width="40" height="22" rx="3" fill="#a5d6a7" stroke="#388e3c" stroke-width="1"/>
-    <text x="62" y="81" text-anchor="middle" font-size="9" font-weight="bold">T0</text>
-    <rect x="88" y="65" width="40" height="22" rx="3" fill="#a5d6a7" stroke="#388e3c" stroke-width="1"/>
-    <text x="108" y="81" text-anchor="middle" font-size="9" font-weight="bold">T1</text>
-    <rect x="134" y="65" width="40" height="22" rx="3" fill="#a5d6a7" stroke="#388e3c" stroke-width="1"/>
-    <text x="154" y="81" text-anchor="middle" font-size="9" font-weight="bold">T2</text>
-    <rect x="180" y="65" width="40" height="22" rx="3" fill="#a5d6a7" stroke="#388e3c" stroke-width="1"/>
-    <text x="200" y="81" text-anchor="middle" font-size="9" font-weight="bold">T3</text>
-
-    <!-- Block 1 -->
-    <rect x="260" y="40" width="200" height="55" rx="5" fill="#fff3e0" stroke="#e67700" stroke-width="2"/>
-    <text x="360" y="58" text-anchor="middle" font-size="11" font-weight="bold" fill="#e67700">Block 1</text>
-    <rect x="272" y="65" width="40" height="22" rx="3" fill="#90caf9" stroke="#1565c0" stroke-width="1"/>
-    <text x="292" y="81" text-anchor="middle" font-size="9" font-weight="bold">T0</text>
-    <rect x="318" y="65" width="40" height="22" rx="3" fill="#90caf9" stroke="#1565c0" stroke-width="1"/>
-    <text x="338" y="81" text-anchor="middle" font-size="9" font-weight="bold">T1</text>
-    <rect x="364" y="65" width="40" height="22" rx="3" fill="#90caf9" stroke="#1565c0" stroke-width="1"/>
-    <text x="384" y="81" text-anchor="middle" font-size="9" font-weight="bold">T2</text>
-    <rect x="410" y="65" width="40" height="22" rx="3" fill="#90caf9" stroke="#1565c0" stroke-width="1"/>
-    <text x="430" y="81" text-anchor="middle" font-size="9" font-weight="bold">T3</text>
-
-    <!-- Block 2 -->
-    <rect x="490" y="40" width="200" height="55" rx="5" fill="#fff3e0" stroke="#e67700" stroke-width="2"/>
-    <text x="590" y="58" text-anchor="middle" font-size="11" font-weight="bold" fill="#e67700">Block 2</text>
-    <rect x="502" y="65" width="40" height="22" rx="3" fill="#ce93d8" stroke="#7b1fa2" stroke-width="1"/>
-    <text x="522" y="81" text-anchor="middle" font-size="9" font-weight="bold">T0</text>
-    <rect x="548" y="65" width="40" height="22" rx="3" fill="#ce93d8" stroke="#7b1fa2" stroke-width="1"/>
-    <text x="568" y="81" text-anchor="middle" font-size="9" font-weight="bold">T1</text>
-    <rect x="594" y="65" width="40" height="22" rx="3" fill="#ce93d8" stroke="#7b1fa2" stroke-width="1"/>
-    <text x="614" y="81" text-anchor="middle" font-size="9" font-weight="bold">T2</text>
-    <rect x="640" y="65" width="40" height="22" rx="3" fill="#ce93d8" stroke="#7b1fa2" stroke-width="1"/>
-    <text x="660" y="81" text-anchor="middle" font-size="9" font-weight="bold">T3</text>
-
-    <!-- Global IDs -->
-    <text x="62" y="110" text-anchor="middle" font-size="9" fill="#555">id=0</text>
-    <text x="108" y="110" text-anchor="middle" font-size="9" fill="#555">id=1</text>
-    <text x="154" y="110" text-anchor="middle" font-size="9" fill="#555">id=2</text>
-    <text x="200" y="110" text-anchor="middle" font-size="9" fill="#555">id=3</text>
-    <text x="292" y="110" text-anchor="middle" font-size="9" fill="#555">id=4</text>
-    <text x="338" y="110" text-anchor="middle" font-size="9" fill="#555">id=5</text>
-    <text x="384" y="110" text-anchor="middle" font-size="9" fill="#555">id=6</text>
-    <text x="430" y="110" text-anchor="middle" font-size="9" fill="#555">id=7</text>
-    <text x="522" y="110" text-anchor="middle" font-size="9" fill="#555">id=8</text>
-    <text x="568" y="110" text-anchor="middle" font-size="9" fill="#555">id=9</text>
-    <text x="614" y="110" text-anchor="middle" font-size="9" fill="#555">id=10</text>
-    <text x="660" y="110" text-anchor="middle" font-size="9" fill="#555">id=11</text>
-
-    <text x="360" y="135" text-anchor="middle" font-size="11" fill="#333">Global ID = blockIdx.x × blockDim.x + threadIdx.x</text>
-    <text x="360" y="155" text-anchor="middle" font-size="11" fill="#333">Stride = gridDim.x × blockDim.x = 3 × 4 = <tspan font-weight="bold">12</tspan></text>
-  </svg>
-  <div class="diagram-caption">Figure 4.1 — A 1D grid with 3 blocks of 4 threads each, producing 12 unique global IDs (0–11).</div>
-</div>
 
 <p>
 Now let us see how these 12 threads cover all 20 data elements using a grid-stride loop:
@@ -693,7 +533,12 @@ Now let us see how these 12 threads cover all 20 data elements using a grid-stri
       <text x="0" y="100" font-size="10" font-family="Courier New" fill="#7b1fa2">Thread 11 (Block 2, T3): processes A[11] only          → 1 element</text>
     </g>
   </svg>
-  <div class="diagram-caption">Figure 4.2 — Grid-stride loop with 12 threads processing 20 elements. Each color represents threads from a different block. Pass 1 covers elements 0–11, Pass 2 covers 12–19. Threads 8–11 exit the loop in Pass 2 because their indices (20–23) exceed N.</div>
+  <div class="diagram-caption">Figure 4.1 — Grid-stride loop with 12 threads processing 20 elements. Each color represents threads from a different block. Pass 1 covers elements 0–11, Pass 2 covers 12–19. Threads 8–11 exit the loop in Pass 2 because their indices (20–23) exceed N.</div>
+</div>
+
+<div class="key-concept">
+  <div class="key-concept-title">Why Does This Guarantee Full Coverage?</div>
+  <p>The threads have starting indices 0, 1, 2, …, stride−1. Every integer from 0 to stride−1 is covered. By jumping by stride, each thread covers a different residue class modulo stride. The union of all residue classes mod stride covers every non-negative integer. Since the loop stops at <em>N</em>, every index from 0 to <em>N</em>−1 is visited exactly once.</p>
 </div>
 
 <h3>4.2 Code Pattern</h3>
@@ -716,78 +561,15 @@ __global__ void processArray(float* A, int N) {
     }
 }
 
-// Host-side launch: choose a sensible number of blocks
+// Host-side launch: the grid size no longer depends on N
 int threadsPerBlock = 256;
-int numBlocks = 128;  // NOT (N + 255) / 256!
-processArray<<<numBlocks, threadsPerBlock>>>(d_A, N);
+int numBlocks = 128;  // any count works; §8.3 shows how to choose one for your GPU
+processArray&lt;&lt;&lt;numBlocks, threadsPerBlock&gt;&gt;&gt;(d_A, N);
 </pre>
 
 <div class="note-box">
   <div class="note-box-title">Key Observation</div>
-  Notice that <code>numBlocks</code> is a <em>fixed, moderate number</em> — not derived from <em>N</em>. The grid-stride loop lets us decouple the launch configuration from the data size. You can tune <code>numBlocks</code> for your specific GPU without worrying about the data size.
-</div>
-
-<h3>4.3 Traced Execution Example</h3>
-
-<p>
-Let us trace through the execution for a small example to make this concrete. We will use <code>N = 10</code>, <code>gridDim.x = 2</code>, <code>blockDim.x = 3</code>, so total threads = 6 and stride = 6.
-</p>
-
-<table class="trace-table">
-  <tr>
-    <th>Thread</th>
-    <th>blockIdx.x</th>
-    <th>threadIdx.x</th>
-    <th>Starting index</th>
-    <th>Iteration 1<br/>(i = index)</th>
-    <th>Iteration 2<br/>(i = index + 6)</th>
-    <th>Iteration 3<br/>(i = index + 12)</th>
-  </tr>
-  <tr>
-    <td>Global 0</td><td>0</td><td>0</td><td>0</td>
-    <td style="background:#c8e6c8">A[0] ✓</td>
-    <td style="background:#c8e6c8">A[6] ✓</td>
-    <td style="background:#f0f0f0">12 ≥ 10, stop</td>
-  </tr>
-  <tr>
-    <td>Global 1</td><td>0</td><td>1</td><td>1</td>
-    <td style="background:#c8e6c8">A[1] ✓</td>
-    <td style="background:#c8e6c8">A[7] ✓</td>
-    <td style="background:#f0f0f0">13 ≥ 10, stop</td>
-  </tr>
-  <tr>
-    <td>Global 2</td><td>0</td><td>2</td><td>2</td>
-    <td style="background:#c8e6c8">A[2] ✓</td>
-    <td style="background:#c8e6c8">A[8] ✓</td>
-    <td style="background:#f0f0f0">14 ≥ 10, stop</td>
-  </tr>
-  <tr>
-    <td>Global 3</td><td>1</td><td>0</td><td>3</td>
-    <td style="background:#bbdefb">A[3] ✓</td>
-    <td style="background:#bbdefb">A[9] ✓</td>
-    <td style="background:#f0f0f0">15 ≥ 10, stop</td>
-  </tr>
-  <tr>
-    <td>Global 4</td><td>1</td><td>1</td><td>4</td>
-    <td style="background:#bbdefb">A[4] ✓</td>
-    <td style="background:#f0f0f0">10 ≥ 10, stop</td>
-    <td>—</td>
-  </tr>
-  <tr>
-    <td>Global 5</td><td>1</td><td>2</td><td>5</td>
-    <td style="background:#bbdefb">A[5] ✓</td>
-    <td style="background:#f0f0f0">11 ≥ 10, stop</td>
-    <td>—</td>
-  </tr>
-</table>
-
-<p>
-<strong>Verification:</strong> Elements processed = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9}. That is all 10 elements, each processed exactly once. ✓
-</p>
-
-<div class="key-concept">
-  <div class="key-concept-title">Why Does This Guarantee Full Coverage?</div>
-  <p>The threads have starting indices 0, 1, 2, …, stride−1. Every integer from 0 to stride−1 is covered. By jumping by stride, each thread covers a different residue class modulo stride. The union of all residue classes mod stride covers every non-negative integer. Since the loop stops at <em>N</em>, every index from 0 to <em>N</em>−1 is visited exactly once.</p>
+  Notice that <code>numBlocks</code> is a <em>fixed number</em>, not <code>(N + 255) / 256</code> as in the naïve launch of §2. The grid-stride loop decouples the launch configuration from the data size: any grid gives the right answer, so you size it for your GPU, not for <em>N</em>.
 </div>
 
 <!-- ================================================================== -->
@@ -1109,7 +891,7 @@ __global__ void processMatrix(float* M, int width, int height) {
 // Host-side launch
 dim3 threadsPerBlock(16, 16);   // 256 threads total per block
 dim3 numBlocks(8, 8);           // 64 blocks → 16,384 total threads
-processMatrix<<<numBlocks, threadsPerBlock>>>(d_M, width, height);
+processMatrix&lt;&lt;&lt;numBlocks, threadsPerBlock&gt;&gt;&gt;(d_M, width, height);
 </pre>
 
 <h3>5.4 Matrix Processing Example</h3>
@@ -1145,129 +927,11 @@ That is 6 rows × 8 columns = <strong>48 pixels</strong> processed by this singl
 </p>
 
 <!-- ================================================================== -->
-<div class="page-break"></div>
 <h2>6. 3D Grid-Stride Loops — Volumes of Threads</h2>
 
 <p>
-The 3D case extends the pattern one more time. This is used for volumetric data such as:
+Volumes such as CT scans and fluid-dynamics grids add a third index with the same pattern: a global index and a stride in each dimension. Keep <code>x</code> as the innermost loop, so neighboring threads touch neighboring addresses and their loads coalesce (§7.4).
 </p>
-<ul>
-  <li>3D medical imaging (CT scans, MRI volumes)</li>
-  <li>Computational fluid dynamics (CFD) grids</li>
-  <li>3D textures in graphics</li>
-  <li>Tensor operations in deep learning</li>
-</ul>
-
-<h3>6.1 Coordinate Computation</h3>
-
-<pre>
-// X dimension
-int x   = blockIdx.x * blockDim.x + threadIdx.x;
-int x_s = blockDim.x * gridDim.x;
-
-// Y dimension
-int y   = blockIdx.y * blockDim.y + threadIdx.y;
-int y_s = blockDim.y * gridDim.y;
-
-// Z dimension
-int z   = blockIdx.z * blockDim.z + threadIdx.z;
-int z_s = blockDim.z * gridDim.z;
-</pre>
-
-<h3>6.2 Visual Walkthrough</h3>
-
-<div class="diagram">
-  <svg width="720" height="350" viewBox="0 0 720 350">
-    <text x="360" y="22" text-anchor="middle" font-size="14" font-weight="bold" fill="#333">3D Grid-Stride: Blocks as Boxes, Grid as a Volume of Boxes</text>
-
-    <!-- 3D block visualization -->
-    <!-- Back face -->
-    <polygon points="180,80 320,80 340,60 200,60" fill="#e3f2fd" stroke="#1565c0" stroke-width="1"/>
-    <!-- Top face -->
-    <polygon points="200,60 340,60 340,180 200,180" fill="#bbdefb" stroke="#1565c0" stroke-width="1"/>
-    <!-- Right face -->
-    <polygon points="320,80 340,60 340,180 320,200" fill="#90caf9" stroke="#1565c0" stroke-width="1"/>
-    <!-- Front face -->
-    <rect x="180" y="80" width="140" height="120" fill="#e3f2fd" stroke="#1565c0" stroke-width="2"/>
-
-    <!-- Thread dots in 3D block -->
-    <g fill="#388e3c">
-      <!-- Front face threads (z=0) -->
-      <circle cx="210" cy="110" r="6" fill="#a5d6a7" stroke="#388e3c" stroke-width="1.5"/>
-      <text x="210" y="113" text-anchor="middle" font-size="6" fill="#225522">0,0,0</text>
-      <circle cx="250" cy="110" r="6" fill="#a5d6a7" stroke="#388e3c" stroke-width="1.5"/>
-      <text x="250" y="113" text-anchor="middle" font-size="6" fill="#225522">1,0,0</text>
-      <circle cx="290" cy="110" r="6" fill="#a5d6a7" stroke="#388e3c" stroke-width="1.5"/>
-      <text x="290" y="113" text-anchor="middle" font-size="6" fill="#225522">2,0,0</text>
-
-      <circle cx="210" cy="145" r="6" fill="#c8e6c8" stroke="#388e3c" stroke-width="1.5"/>
-      <text x="210" y="148" text-anchor="middle" font-size="6" fill="#225522">0,1,0</text>
-      <circle cx="250" cy="145" r="6" fill="#c8e6c8" stroke="#388e3c" stroke-width="1.5"/>
-      <text x="250" y="148" text-anchor="middle" font-size="6" fill="#225522">1,1,0</text>
-      <circle cx="290" cy="145" r="6" fill="#c8e6c8" stroke="#388e3c" stroke-width="1.5"/>
-      <text x="290" y="148" text-anchor="middle" font-size="6" fill="#225522">2,1,0</text>
-
-      <circle cx="210" cy="180" r="6" fill="#81c784" stroke="#388e3c" stroke-width="1.5"/>
-      <text x="210" y="183" text-anchor="middle" font-size="6" fill="#225522">0,2,0</text>
-      <circle cx="250" cy="180" r="6" fill="#81c784" stroke="#388e3c" stroke-width="1.5"/>
-      <text x="250" y="183" text-anchor="middle" font-size="6" fill="#225522">1,2,0</text>
-      <circle cx="290" cy="180" r="6" fill="#81c784" stroke="#388e3c" stroke-width="1.5"/>
-      <text x="290" y="183" text-anchor="middle" font-size="6" fill="#225522">2,2,0</text>
-
-      <!-- Deeper threads (z=1, shown offset) -->
-      <circle cx="224" cy="94" r="5" fill="#a5d6a7" stroke="#388e3c" stroke-width="1" opacity="0.5"/>
-      <circle cx="264" cy="94" r="5" fill="#a5d6a7" stroke="#388e3c" stroke-width="1" opacity="0.5"/>
-      <circle cx="304" cy="94" r="5" fill="#a5d6a7" stroke="#388e3c" stroke-width="1" opacity="0.5"/>
-      <circle cx="224" cy="129" r="5" fill="#c8e6c8" stroke="#388e3c" stroke-width="1" opacity="0.5"/>
-      <circle cx="264" cy="129" r="5" fill="#c8e6c8" stroke="#388e3c" stroke-width="1" opacity="0.5"/>
-      <circle cx="304" cy="129" r="5" fill="#c8e6c8" stroke="#388e3c" stroke-width="1" opacity="0.5"/>
-      <circle cx="224" cy="164" r="5" fill="#81c784" stroke="#388e3c" stroke-width="1" opacity="0.5"/>
-      <circle cx="264" cy="164" r="5" fill="#81c784" stroke="#388e3c" stroke-width="1" opacity="0.5"/>
-      <circle cx="304" cy="164" r="5" fill="#81c784" stroke="#388e3c" stroke-width="1" opacity="0.5"/>
-    </g>
-
-    <!-- Labels -->
-    <text x="250" y="220" text-anchor="middle" font-size="11" font-weight="bold" fill="#1565c0">One 3D Block</text>
-    <text x="250" y="235" text-anchor="middle" font-size="10" fill="#555">blockDim = (3, 3, 2)</text>
-    <text x="250" y="250" text-anchor="middle" font-size="10" fill="#555">= 18 threads per block</text>
-
-    <!-- Axis labels -->
-    <line x1="170" y1="205" x2="330" y2="205" stroke="#333" stroke-width="1" marker-end="url(#arr2)"/>
-    <text x="340" y="209" font-size="10" fill="#333">x (threadIdx.x)</text>
-    <line x1="170" y1="205" x2="170" y2="75" stroke="#333" stroke-width="1" marker-end="url(#arr2)"/>
-    <text x="155" y="70" font-size="10" fill="#333" text-anchor="end">y</text>
-    <line x1="170" y1="205" x2="195" y2="180" stroke="#333" stroke-width="1" marker-end="url(#arr2)"/>
-    <text x="203" y="175" font-size="10" fill="#333">z</text>
-
-    <defs>
-      <marker id="arr2" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
-        <polygon points="0 0, 8 3, 0 6" fill="#333"/>
-      </marker>
-    </defs>
-
-    <!-- Right side: formula box -->
-    <rect x="400" y="50" width="290" height="250" rx="8" fill="#f8f8f0" stroke="#999" stroke-width="1"/>
-    <text x="545" y="75" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">3D Grid-Stride Formulas</text>
-
-    <text x="420" y="100" font-size="11" font-weight="bold" fill="#0066cc">Global IDs:</text>
-    <text x="420" y="118" font-size="10" font-family="Courier New" fill="#333">x = blockIdx.x·blockDim.x + threadIdx.x</text>
-    <text x="420" y="134" font-size="10" font-family="Courier New" fill="#333">y = blockIdx.y·blockDim.y + threadIdx.y</text>
-    <text x="420" y="150" font-size="10" font-family="Courier New" fill="#333">z = blockIdx.z·blockDim.z + threadIdx.z</text>
-
-    <text x="420" y="178" font-size="11" font-weight="bold" fill="#0066cc">Strides:</text>
-    <text x="420" y="196" font-size="10" font-family="Courier New" fill="#333">sx = blockDim.x × gridDim.x</text>
-    <text x="420" y="212" font-size="10" font-family="Courier New" fill="#333">sy = blockDim.y × gridDim.y</text>
-    <text x="420" y="228" font-size="10" font-family="Courier New" fill="#333">sz = blockDim.z × gridDim.z</text>
-
-    <text x="420" y="256" font-size="11" font-weight="bold" fill="#0066cc">Loop:</text>
-    <text x="420" y="274" font-size="10" font-family="Courier New" fill="#333">for(iz=z; iz&lt;D; iz+=sz)</text>
-    <text x="420" y="288" font-size="10" font-family="Courier New" fill="#333">  for(iy=y; iy&lt;H; iy+=sy)</text>
-    <text x="420" y="302" font-size="10" font-family="Courier New" fill="#333">    for(ix=x; ix&lt;W; ix+=sx)</text>
-  </svg>
-  <div class="diagram-caption">Figure 6.1 — A single 3D thread block is a "box" of threads addressed by (threadIdx.x, threadIdx.y, threadIdx.z). The grid is a 3D array of such boxes. The same stride formula applies independently in each dimension.</div>
-</div>
-
-<h3>6.3 Code Pattern</h3>
 
 <pre>
 __global__ void processVolume(float* V, int W, int H, int D) {
@@ -1292,21 +956,8 @@ __global__ void processVolume(float* V, int W, int H, int D) {
 // Host launch
 dim3 threadsPerBlock(8, 8, 4);     // 256 threads per block
 dim3 numBlocks(4, 4, 4);           // 64 blocks
-processVolume<<<numBlocks, threadsPerBlock>>>(d_V, W, H, D);
+processVolume&lt;&lt;&lt;numBlocks, threadsPerBlock&gt;&gt;&gt;(d_V, W, H, D);
 </pre>
-
-<h3>6.4 Volumetric Data Example</h3>
-
-<p>
-Suppose we are processing a 512 × 512 × 256 CT scan volume. With the launch configuration above:
-</p>
-<ul>
-  <li>Total threads in x: 8 × 4 = 32, stride_x = 32. Need to cover 512 → each thread handles 512/32 = 16 x-positions.</li>
-  <li>Total threads in y: 8 × 4 = 32, stride_y = 32. Each thread handles 16 y-positions.</li>
-  <li>Total threads in z: 4 × 4 = 16, stride_z = 16. Each thread handles 256/16 = 16 z-positions.</li>
-  <li>Each thread processes 16 × 16 × 16 = <strong>4,096 voxels</strong>.</li>
-  <li>Total: 16,384 threads × 4,096 voxels = 67,108,864 = 512 × 512 × 256. ✓</li>
-</ul>
 
 <!-- ================================================================== -->
 <div class="page-break"></div>
@@ -1346,21 +997,21 @@ A grid-stride loop works correctly regardless of the relationship between the nu
 <h3>7.2 Performance Tuning</h3>
 
 <p>
-With a grid-stride loop, you can independently tune the number of blocks and threads per block for maximum occupancy on your specific GPU, without changing the kernel code. For example:
+With a grid-stride loop, you can tune the number of blocks and threads per block for your GPU without changing the kernel code. CUDA can even choose them for you:
 </p>
 
 <pre>
-// Use CUDA occupancy calculator to find optimal launch config
-int minGridSize, bestBlockSize;
+// Ask CUDA for a block size, and for the grid that fills the GPU once
+int minGridSize, blockSize;
 cudaOccupancyMaxPotentialBlockSize(
-    &minGridSize, &bestBlockSize, processArray,
+    &amp;minGridSize, &amp;blockSize, processArray,
     0,    // bytes of dynamic shared memory per block
     0);   // block-size limit (0 = none)
-processArray<<<minGridSize, bestBlockSize>>>(d_A, N);
+processArray&lt;&lt;&lt;2 * minGridSize, blockSize&gt;&gt;&gt;(d_A, N);
 </pre>
 
 <p>
-The occupancy calculator suggests the launch configuration that maximizes the number of active warps on the GPU. Because the grid-stride loop handles any <em>N</em>, this configuration works perfectly regardless of data size.
+<code>cudaOccupancyMaxPotentialBlockSize</code> picks the block size with the highest occupancy (<a href="01_cuda_foundations_primer.html"><em>CUDA Foundations</em></a>, §10) and returns <code>minGridSize</code>, the number of blocks that fills every SM once. Launching twice that keeps every SM busy to the end: when one of its blocks finishes early, another is already waiting. Because the grid-stride loop handles any <em>N</em>, the same launch is correct for any data size.
 </p>
 
 <h3>7.3 Debugging and Testing</h3>
@@ -1496,65 +1147,32 @@ These are 32 consecutive addresses — perfectly coalesced! The alternative (giv
     <!-- Summary -->
     <rect x="40" y="200" width="640" height="48" rx="6" fill="#e8f5e9" stroke="#2e7d32" stroke-width="2"/>
     <text x="360" y="220" text-anchor="middle" font-size="11" fill="#1b5e20" font-weight="bold">Grid-stride loops ensure that within any warp, threads access consecutive memory addresses.</text>
-    <text x="360" y="238" text-anchor="middle" font-size="11" fill="#1b5e20">This results in coalesced memory transactions — often 10× faster than scattered access.</text>
+    <text x="360" y="238" text-anchor="middle" font-size="11" fill="#1b5e20">So the hardware can serve a warp's loads with one wide transaction instead of one per thread.
   </svg>
   <div class="diagram-caption">Figure 7.1 — Grid-stride vs. chunk-based memory access. In the grid-stride pattern, a warp's threads touch adjacent addresses (coalesced). In the chunk-based pattern, each thread "owns" a contiguous range, so simultaneous accesses are far apart (uncoalesced).</div>
 </div>
-
-<h3>7.5 Summary of Benefits</h3>
-
-<table>
-  <tr>
-    <th>Benefit</th>
-    <th>Explanation</th>
-  </tr>
-  <tr>
-    <td><strong>Works for any N</strong></td>
-    <td>No need to match launch config to data size</td>
-  </tr>
-  <tr>
-    <td><strong>Optimal occupancy</strong></td>
-    <td>Choose blocks/threads for GPU, not for data</td>
-  </tr>
-  <tr>
-    <td><strong>Coalesced access</strong></td>
-    <td>Adjacent threads access adjacent memory</td>
-  </tr>
-  <tr>
-    <td><strong>Debuggable</strong></td>
-    <td>Can run with <<<1,1>>> for serial debugging</td>
-  </tr>
-  <tr>
-    <td><strong>Portable</strong></td>
-    <td>Same kernel runs on any GPU generation</td>
-  </tr>
-  <tr>
-    <td><strong>Simple</strong></td>
-    <td>Only 3 lines of boilerplate per dimension</td>
-  </tr>
-</table>
 
 <!-- ================================================================== -->
 <div class="page-break"></div>
 <h2>8. Common Pitfalls and Debugging Tips</h2>
 
-<h3>8.1 Pitfall: Forgetting the Bounds Check</h3>
+<h3>8.1 Pitfall: Leaving <code>gridDim.x</code> Out of the Stride</h3>
 
 <p>
-The <code>i < N</code> condition in the loop is critical. Without it, threads will access memory beyond the array, causing undefined behavior or crashes:
+The stride must count every thread in the grid, not just the threads of one block:
 </p>
 
 <pre>
-// WRONG — no bounds check!
-for (int i = index; ; i += stride) {   // infinite loop if stride > 0
-    A[i] = A[i] * 2.0f;                // out-of-bounds access!
-}
+// WRONG — each block strides over its own width, so the blocks overlap
+int stride = blockDim.x;
 
-// CORRECT
-for (int i = index; i < N; i += stride) {
-    A[i] = A[i] * 2.0f;
-}
+// CORRECT — stride over every thread in the grid
+int stride = blockDim.x * gridDim.x;
 </pre>
+
+<p>
+With the 3 blocks of 4 threads from §4.1, the wrong stride makes block 0 walk elements 0–19, block 1 walk 4–19 and block 2 walk 8–19: elements 4–7 are processed twice and 8–19 three times. The blocks also race on those elements, so the wrong answer can change from run to run. No one-block test catches the bug, not even the one-thread launch of §7.3, because with one block the two strides are equal. Test with several blocks.
+</p>
 
 <h3>8.2 Pitfall: Using <code>int</code> for Very Large Arrays</h3>
 
@@ -1592,7 +1210,7 @@ int numBlocks = props.multiProcessorCount * blocksPerSM * 2;            // 1,728
 </pre>
 
 <p>
-<a href="06_cuda_launch_design_chapter.html"><em>Designing Launch Dimensions</em></a> derives this rule and covers the other limits — registers and shared memory — that can lower the number of blocks per SM.
+The factor of two keeps every SM busy to the end, as in §7.2. This rule counts only threads, one of the four per-SM limits in <a href="01_cuda_foundations_primer.html"><em>CUDA Foundations</em></a> (§10). A kernel that uses many registers or much shared memory fits fewer blocks per SM, and the occupancy API in §7.2 accounts for that.
 </p>
 
 <h3>8.4 Pitfall: Mixing Up Dimensions in 2D/3D</h3>
@@ -1606,7 +1224,37 @@ A common mistake in 2D kernels is computing the row from <code>blockIdx.x</code>
   For row-major matrices (the default in C/C++), map <code>x → column</code> and <code>y → row</code>. This ensures that adjacent threads in the x-dimension (which form warps) access adjacent columns — which are adjacent in memory for a given row.
 </div>
 
-<h3>8.5 Debugging Technique: printf in Kernels</h3>
+<h3>8.5 Pitfall: Calling <code>__syncthreads()</code> Inside the Loop</h3>
+
+<p>
+Threads in a grid-stride loop do not all make the same number of passes. With the 3 blocks of 4 threads from §4.1 and <em>N</em>&nbsp;=&nbsp;18, threads 0–5 make a second pass and threads 6–11 do not, which splits block 1 (threads 4–7). Some block splits like this whenever <em>N</em> is not a multiple of the block size. A <code>__syncthreads()</code> barrier (<a href="01_cuda_foundations_primer.html"><em>CUDA Foundations</em></a>, §6) inside the loop is then reached by only part of that block, and CUDA allows a barrier in conditional code only if the condition is the same for every thread in the block. Otherwise the kernel may hang or give wrong results.
+</p>
+
+<pre>
+__shared__ float buf[256];                 // one slot per thread of the block
+
+// WRONG — the loop condition differs between threads of a block
+for (int i = index; i &lt; N; i += stride) {
+    buf[threadIdx.x] = A[i];
+    __syncthreads();                       // threads that left the loop never arrive
+    // ... read neighbors' values from buf ...
+}
+
+// CORRECT — every thread of the block makes the same passes
+for (int base = blockIdx.x * blockDim.x; base &lt; N; base += stride) {
+    int i = base + threadIdx.x;
+    buf[threadIdx.x] = (i &lt; N) ? A[i] : 0.0f;
+    __syncthreads();
+    // ... read neighbors' values from buf; write a result only if i &lt; N ...
+    __syncthreads();                       // before the next pass overwrites buf
+}
+</pre>
+
+<p>
+The fix loops over block-sized chunks, so the loop condition depends only on the block, and moves the per-thread check <code>i&nbsp;&lt;&nbsp;N</code> inside the loop. It visits the same elements as the original loop.
+</p>
+
+<h3>8.6 Debugging Technique: printf in Kernels</h3>
 
 <pre>
 __global__ void debugKernel(float* A, int N) {
@@ -1626,74 +1274,18 @@ cudaDeviceSynchronize();
 </pre>
 
 <!-- ================================================================== -->
-<h2>9. The Mental Model — Tying It All Together</h2>
-
-<div class="diagram">
-  <svg width="720" height="280" viewBox="0 0 720 280">
-    <text x="360" y="25" text-anchor="middle" font-size="16" font-weight="bold" fill="#333">The Unified Mental Model</text>
-
-    <!-- 1D -->
-    <rect x="30" y="45" width="200" height="65" rx="8" fill="#e8f5e9" stroke="#2e7d32" stroke-width="2"/>
-    <text x="130" y="68" text-anchor="middle" font-size="13" font-weight="bold" fill="#2e7d32">1D</text>
-    <text x="130" y="85" text-anchor="middle" font-size="10" fill="#333">Line of blocks</text>
-    <text x="130" y="100" text-anchor="middle" font-size="10" fill="#333">Each: line of threads</text>
-    <!-- small line diagram -->
-
-    <!-- 2D -->
-    <rect x="260" y="45" width="200" height="65" rx="8" fill="#e3f2fd" stroke="#1565c0" stroke-width="2"/>
-    <text x="360" y="68" text-anchor="middle" font-size="13" font-weight="bold" fill="#1565c0">2D</text>
-    <text x="360" y="85" text-anchor="middle" font-size="10" fill="#333">Rectangle of blocks</text>
-    <text x="360" y="100" text-anchor="middle" font-size="10" fill="#333">Each: rectangle of threads</text>
-
-    <!-- 3D -->
-    <rect x="490" y="45" width="200" height="65" rx="8" fill="#fce4ec" stroke="#c62828" stroke-width="2"/>
-    <text x="590" y="68" text-anchor="middle" font-size="13" font-weight="bold" fill="#c62828">3D</text>
-    <text x="590" y="85" text-anchor="middle" font-size="10" fill="#333">Volume of blocks</text>
-    <text x="590" y="100" text-anchor="middle" font-size="10" fill="#333">Each: volume of threads</text>
-
-    <!-- Common rule box -->
-    <rect x="60" y="135" width="600" height="120" rx="10" fill="#fff8e1" stroke="#f9a825" stroke-width="3"/>
-    <text x="360" y="165" text-anchor="middle" font-size="15" font-weight="bold" fill="#e65100">The One Rule (All Dimensions)</text>
-
-    <text x="360" y="195" text-anchor="middle" font-size="13" font-family="Courier New" fill="#333">Global ID = blockIdx · blockDim + threadIdx</text>
-
-    <text x="360" y="225" text-anchor="middle" font-size="13" fill="#333">Then grid-stride: <tspan font-family="Courier New">for(i = globalID; i &lt; N; i += totalThreads)</tspan></text>
-
-    <text x="360" y="245" text-anchor="middle" font-size="11" fill="#666">where totalThreads = gridDim · blockDim (in that dimension)</text>
-  </svg>
-  <div class="diagram-caption">Figure 9.1 — Whether you work in 1D, 2D, or 3D, the same rule applies in each dimension independently.</div>
-</div>
-
-<h2>10. Summary</h2>
-
-<p>
-The grid-stride loop is a straightforward pattern that addresses a recurring problem in GPU programming: how to map a fixed number of threads to an arbitrarily large dataset. A quick recap of what the chapter covered:
-</p>
+<h2>9. Key Takeaways</h2>
 
 <ol>
-  <li><strong>The Problem:</strong> GPUs have a finite number of threads, but datasets can be arbitrarily large.</li>
-
-  <li><strong>The Solution:</strong> Each thread starts at its unique global ID, then jumps forward by the total number of threads (the "stride"), processing one element per jump, until it has walked past the end of the data.</li>
-
-  <li><strong>The Formula:</strong> <code>for (int i = globalID; i &lt; N; i += totalThreads)</code></li>
-
-  <li><strong>Dimensionality:</strong> The same pattern extends naturally to 2D (nested loops with x/y strides) and 3D (triple-nested loops with x/y/z strides).</li>
-
-  <li><strong>Benefits:</strong> Works for any <em>N</em>, enables occupancy tuning, produces coalesced memory access, and supports serial debugging.</li>
+  <li>Size the launch for the GPU, not the data. The grid-stride loop makes any launch size correct: each thread starts at its global index and jumps ahead by the total number of threads until it passes the end of the data.</li>
+  <li>The pattern is three lines — <code>index = blockIdx.x * blockDim.x + threadIdx.x</code>, <code>stride = blockDim.x * gridDim.x</code>, <code>for (i = index; i &lt; N; i += stride)</code> — and it processes every element exactly once (§4.1).</li>
+  <li>2D and 3D apply the same rule in each dimension. Map <code>x</code> to columns and keep it in the innermost loop, so a warp reads consecutive addresses.</li>
+  <li>The same kernel coalesces its memory accesses, runs correctly on a single thread for debugging, and moves between GPU generations unchanged (§7).</li>
+  <li>How many blocks to launch is a separate decision: about twice what the GPU holds at once, from the occupancy API (§7.2) or by hand (§8.3).</li>
 </ol>
 
-<div class="key-concept">
-  <div class="key-concept-title">The Core Formula</div>
-  <p style="font-size: 14pt; text-align: center; margin: 10px 0;">
-    <strong>Global ID</strong> = <code>blockIdx</code> × <code>blockDim</code> + <code>threadIdx</code>
-  </p>
-  <p style="font-size: 14pt; text-align: center;">
-    Then stride by <code>gridDim</code> × <code>blockDim</code> in each dimension.
-  </p>
-</div>
-
 <p>
-With this pattern in your toolkit, you can write CUDA kernels that are correct, efficient, debuggable, and portable across GPU generations. It is a common early pattern to learn, and comes up often in GPU programming work.
+Correct is not the same as fast. In a kernel like matrix multiplication, where many threads read the same data, most of the time goes to waiting on global memory. The next chapter, <a href="03_cuda_tiled_memory_chapter.html"><em>Tiled Shared-Memory Kernels</em></a>, makes each loaded value do more work.
 </p>
 
 <hr style="margin-top: 50px; border: none; border-top: 2px solid #333;"/>
